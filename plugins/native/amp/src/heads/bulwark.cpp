@@ -21,54 +21,66 @@
 #include <algorithm>
 
 #include "heads.h"
+#include "sonora/dsp/power_tubes.h"
 
 namespace sonora::native::amp {
 
 namespace {
 
-// supply, plate, cathode, bypassed, grid source; coupling Hz, plate Hz, divider.
-constexpr CascadeChannel kClean = {
-    2,
-    {{300.0, 100e3, 1.5e3, true, 34e3, 30.0, 14e3, 1.0}, {300.0, 100e3, 1.5e3, true, 220e3, 30.0, 12e3, 0.5}},
-    kNoStage, 0, 0,
-    {250e3, 250e3, 10e3, 100e3, 250e-12, 100e-9, 47e-9},
-    0.16, 1.2, 9000.0, 130.0, 6.0,
-};
-
+constexpr dsp::ToneStackCircuit kCleanStack = {250e3, 250e3, 10e3, 100e3, 250e-12, 100e-9, 47e-9};
 constexpr dsp::ToneStackCircuit kDriveStack = {250e3, 1e6, 25e3, 47e3, 500e-12, 22e-9, 22e-9};
+constexpr StageSpec kBoost = cascade_stage(1.8e3, 200.0, 7e3, 0.035);
 
-constexpr CascadeChannel kRhythm = {
-    5,
-    {{320.0, 100e3, 1.8e3, true, 68e3, 70.0, 10e3, 0.09},
-     {300.0, 100e3, 1.8e3, true, 220e3, 200.0, 7e3, 0.035},
-     {300.0, 100e3, 1.8e3, true, 220e3, 200.0, 7e3, 0.035},
-     {300.0, 100e3, 8.2e3, false, 470e3, 80.0, 6e3, 0.22},
-     {300.0, 100e3, 1.5e3, true, 220e3, 30.0, 7e3, 0.8}},
-    2, 4, 0,
-    kDriveStack,
-    0.2, 1.1, 3800.0, 130.0, 10.0,
-};
+CascadeChannel clean() {
+    CascadeChannel c;
+    c.stages = 2;
+    c.stage[0] = cascade_stage(1.5e3, 30.0, 14e3, 1.0, 34e3);
+    c.stage[1] = cascade_stage(1.5e3, 30.0, 12e3, 0.5);
+    c.stack = kCleanStack;
+    c.gain_at_noon = 0.16;
+    c.drive_at_noon = 1.2;
+    c.snub_hz = 9000.0;
+    c.body_db = 6.0;
+    return c;
+}
 
-constexpr CascadeChannel kLead = {
-    5,
-    {{320.0, 100e3, 1.5e3, true, 68e3, 70.0, 10e3, 0.09},
-     {300.0, 100e3, 1.8e3, true, 220e3, 200.0, 7e3, 0.035},
-     {300.0, 100e3, 1.8e3, true, 220e3, 200.0, 7e3, 0.035},
-     {300.0, 100e3, 8.2e3, false, 470e3, 80.0, 6e3, 0.22},
-     {300.0, 100e3, 1.5e3, true, 220e3, 30.0, 7e3, 0.8}},
-    2, 4, 0,
-    kDriveStack,
-    0.18, 1.1, 3600.0, 130.0, 10.0,
-};
+// Input, second, [boost], cold clipper, third.
+CascadeChannel drive(bool lead, bool boost) {
+    CascadeChannel c;
+    c.stage[c.stages++] = cascade_stage(lead ? 1.5e3 : 1.8e3, 70.0, 10e3, 0.09, 68e3);
+    c.stage[c.stages++] = cascade_stage(1.8e3, 200.0, 7e3, 0.035);
+    if (boost) c.stage[c.stages++] = kBoost;
+    c.stage[c.stages++] = cascade_stage(8.2e3, 80.0, 6e3, 0.22, 470e3, false);
+    c.stage[c.stages++] = cascade_stage(1.5e3, 30.0, 7e3, 0.8);
+    c.stack = kDriveStack;
+    c.stack_after = c.stages - 1;
+    c.gain_at_noon = lead ? 0.18 : 0.2;
+    c.drive_at_noon = 1.1;
+    c.snub_hz = lead ? 3600.0 : 3800.0;
+    c.body_db = 10.0;
+    return c;
+}
 
 }  // namespace
 
 HeadSpec bulwark(const HeadSwitches& s) {
+    const std::uint32_t channel = std::min<std::uint32_t>(s.channel, 2);
+    CascadeChannel c = channel == 0 ? clean() : drive(channel == 2, s.boost);
+    // Two beam tetrodes a side of a 2.2k transformer are one of twice the load:
+    // half power takes one a side out, and each then sees 2.2k.
+    const dsp::PowerTube tube = dsp::tube_kt88();
+    c.power = {tube.device, 480.0, -53.0, s.half_power ? 2200.0 : 4400.0, 0.10};
+    // Rhythm's tone knobs are lead's too.
+    const std::uint32_t bank = channel == 0 ? 0 : 1;
+    c.knobs.gain = at(channel_knob(HeadKnob::Gain, channel));
+    c.knobs.master = at(channel_knob(HeadKnob::Master, channel));
+    c.knobs.bass = at(channel_knob(HeadKnob::Bass, bank));
+    c.knobs.middle = at(channel_knob(HeadKnob::Middle, bank));
+    c.knobs.treble = at(channel_knob(HeadKnob::Treble, bank));
+    c.knobs.presence = at(HeadKnob::Presence);
+    c.knobs.depth = at(HeadKnob::Depth);
     HeadSpec h;
-    h.cascade.channel = std::min<std::uint32_t>(s.channel, 2);
-    h.cascade.voicing = h.cascade.channel == 0 ? &kClean : h.cascade.channel == 1 ? &kRhythm : &kLead;
-    h.cascade.boost = h.cascade.channel > 0 && s.boost;
-    h.cascade.half_power = s.half_power;
+    h.cascade = {true, c};
     h.power.load.nominal_ohms = dsp::assumed(16);
     return h;
 }

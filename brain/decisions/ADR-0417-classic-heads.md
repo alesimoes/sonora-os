@@ -344,3 +344,18 @@ latency.
 **Microphone switch.** `cab_mic_on` is appended (default on). Off, the same speakers and box are
 heard from the same place by an ideal pressure pickup. `cab` off still removes both, as before, so
 no saved session changes; head alone is `cab` off.
+
+## Amendment 3 (2026-12-29): every head is a cascade head
+
+**Why.** The owner heard Bulwark's new way of playing and asked for the other heads to get it.
+
+**Decision.** `kHeads` (what AS Amp plays) holds a cascade voicing for each head
+(`voicing_<head>.cpp`, one a head): its own stages, couplings, tone stack, power valves and
+knob map, the same parameters, channels and switches. The printed circuits stay in their files as
+`kCircuits`, still solved and held by the suite, the per-head tests and the SPICE references, until
+the owner has heard the voicings. They say nothing about what is played. The play checks (every
+switch and speaker, silence, a click) run on both tables, and `tests/heads/sound_<head>.cpp` holds each
+voicing to -70 dBc aliasing, its playing dynamics, little fizz, the tail, and a hum margin no worse
+than the solved circuit's.
+
+**What this gives up.** No head is a circuit claim any more: every voicing figure is our own.

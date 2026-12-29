@@ -41,6 +41,9 @@ add_library(sonora_native_amp STATIC src/amp.cpp src/loader.cpp src/chain.cpp sr
             src/rig_response.cpp src/head_off.cpp
             # The heads (ADR-0417): one engine, one file a head.
             src/heads/head_engine.cpp src/heads/head_rig.cpp src/heads/cascade_amp.cpp
+            src/heads/voicing_razor.cpp src/heads/voicing_brass.cpp src/heads/voicing_crown_head.cpp
+            src/heads/voicing_anvil.cpp src/heads/voicing_chime.cpp src/heads/voicing_forge.cpp
+            src/heads/voicing_ember.cpp src/heads/voicing_apex.cpp
             src/heads/razor.cpp src/heads/brass.cpp src/heads/crown_head.cpp src/heads/anvil.cpp src/heads/chime.cpp
             src/heads/bulwark.cpp src/heads/forge.cpp src/heads/ember.cpp src/heads/apex.cpp
             ${_amp_generated})
@@ -92,6 +95,19 @@ endforeach()
 
 # "head_on" off: the cabinet alone on the input, as AS Cab plays it; the
 # switch thrown while the audio runs; nothing allocated.
+# How each head sounds (Bulwark's: test_head_bulwark_sound.cpp above).
+add_library(sonora_native_amp_head_sound STATIC tests/heads/sound_harness.cpp)
+target_include_directories(sonora_native_amp_head_sound PUBLIC src)
+target_link_libraries(sonora_native_amp_head_sound PUBLIC sonora_native_amp sonora_native_cab_model)
+foreach(head IN ITEMS razor brass crown_head anvil chime forge ember apex)
+  add_executable(test_native_amp_sound_${head} tests/heads/sound_${head}.cpp)
+  target_link_libraries(test_native_amp_sound_${head} PRIVATE sonora_native_amp_head_sound)
+  add_test(NAME native_amp_sound_${head} COMMAND test_native_amp_sound_${head})
+endforeach()
+# A head's render through its cabinet, level-matched, to be listened to.
+add_executable(amp-head-render tests/heads/render_head.cpp)
+target_include_directories(amp-head-render PRIVATE src)
+target_link_libraries(amp-head-render PRIVATE sonora_native_amp sonora_native_cab_model)
 add_executable(test_native_amp_head_off tests/test_head_off.cpp)
 target_link_libraries(test_native_amp_head_off PRIVATE sonora_native_amp sonora_native_cab sonora_native_ampcab_nam)
 add_test(NAME native_amp_head_off COMMAND test_native_amp_head_off)

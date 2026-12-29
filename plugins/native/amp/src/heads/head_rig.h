@@ -23,7 +23,9 @@ namespace sonora::native::amp {
 // Not real-time. cells is 0, and *error says why, for a voice that is no head,
 // a head that is not written, or a speaker whose impedance is not: refused, not
 // played into a resistor.
-HeadSpec loaded_head(std::uint32_t voice, const HeadSwitches& s, const cabinets::Rig& r, const char** error);
+// `table` is kHeads, or kCircuits for the tests that solve the printed circuit.
+HeadSpec loaded_head(std::uint32_t voice, const HeadSwitches& s, const cabinets::Rig& r, const char** error,
+                     const HeadEntry* table = kHeads);
 
 // The same rig for the response.
 constexpr cab::CabSetup cab_setup(const cabinets::Rig& r, std::uint32_t position, double distance_cm,

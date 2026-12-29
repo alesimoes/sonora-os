@@ -278,7 +278,7 @@ bool HeadEngine::prepare(const HeadSpec& spec, HeadQuality quality, double sampl
         error_ = why;
         return false;
     };
-    if (spec.cascade.voicing != nullptr) {
+    if (spec.cascade.on) {
         auto c = std::make_unique<CascadeAmp>();
         if (!(sample_rate > 0.0) || !c->prepare(spec, sample_rate, channels))
             return refuse("this head cannot run in this session");

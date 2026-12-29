@@ -18,12 +18,13 @@ namespace {
 const double kVoltsPerFs = 0.25 / dsp::db_to_gain(-18.0);
 constexpr double kPlateVolts = 300.0;
 constexpr double kIronLowHz = 30.0, kIronHighHz = 9e3;
-constexpr double kPresenceHz = 3e3, kDepthHz = 110.0;
-constexpr double kPresenceDb = 0.6, kDepthDb = 1.0;  // per division from noon
 constexpr double kButterworth = 0.7071067811865476;
 constexpr double kSagSeconds = 0.060;
-// A stiff supply: 10 % of it at full swing with SAG at 100 %.
-constexpr double kSagShare = 0.10;
+constexpr double kBrightHz = 1.5e3;
+constexpr double kBrightMax = 2.5;  // +11 dB of treble past a Gain pot at 0
+constexpr double kBrightSeconds = 0.020;  // a switch thrown while playing
+// The cut control's low-pass, open and fully turned.
+constexpr double kCutOpenHz = 14e3, kCutShutHz = 1.8e3;
 
 double pole(double hz, double rate) { return std::exp(-dsp::kTwoPi * hz / rate); }
 
@@ -36,17 +37,10 @@ dsp::SvfCoeffs matched(dsp::Shape shape, double hz, double q, double db, double 
     return dsp::to_svf(dsp::design_matched({shape, hz, q, db}, rate));
 }
 
-// Two beam tetrodes a side of a 2.2k transformer are one of twice the load:
-// half power takes one a side out, and each then sees 2.2k.
-PowerSpec power_of(bool half) {
-    const dsp::PowerTube tube = dsp::tube_kt88();
-    return {tube.device, 480.0, -53.0, half ? 2200.0 : 4400.0, kSagShare};
-}
-
 // What a source of the load's own nominal resistance delivers into it, dB
 // against 400 Hz.
-double on_speaker_db(const dsp::SpeakerLoad& load, double hz) noexcept {
-    const double ro = load.nominal_ohms.v;
+double on_speaker_db(const dsp::SpeakerLoad& load, double output_ohms, double hz) noexcept {
+    const double ro = output_ohms * load.nominal_ohms.v;
     const auto share = [&](double f) {
         const double z = cab::load_ohms(load, f);
         return z / (z + ro);
@@ -60,37 +54,38 @@ void CascadeAmp::design(const HeadSpec& spec) {
     const auto fixed = [this](dsp::Shape shape, double hz, double q, double db) {
         return dsp::SvfState::derive(matched(shape, hz, q, db, top_rate_));
     };
-    snub_ = fixed(dsp::Shape::LowPass, v_->snub_hz, kButterworth, 0.0);
-    body_ = fixed(dsp::Shape::Peak, v_->body_hz, kButterworth, v_->body_db);
+    snub_ = fixed(dsp::Shape::LowPass, v_.snub_hz, kButterworth, 0.0);
+    body_ = fixed(dsp::Shape::Peak, v_.body_hz, kButterworth, v_.body_db);
+    scoop_ = fixed(dsp::Shape::Peak, v_.scoop_hz, 1.0, v_.scoop_db);
     const dsp::SpeakerLoad& load = spec.power.load;
     const bool loaded = load.r_coil.v > 0.0;
     const double res = load.resonance_hz.v > 0.0 ? load.resonance_hz.v : 100.0;
-    resonance_ = fixed(dsp::Shape::Peak, res, 1.0, loaded ? on_speaker_db(load, res) : 0.0);
-    coil_ = fixed(dsp::Shape::HighShelf, 2500.0, kButterworth, loaded ? on_speaker_db(load, 6000.0) : 0.0);
+    const auto on = [&](double hz) { return loaded ? on_speaker_db(load, v_.output_ohms, hz) : 0.0; };
+    resonance_ = fixed(dsp::Shape::Peak, res, 1.0, on(res));
+    coil_ = fixed(dsp::Shape::HighShelf, 2500.0, kButterworth, on(6000.0));
+    bright_step_ = 1.0 / (kBrightSeconds * top_rate_);
 }
 
 bool CascadeAmp::prepare(const HeadSpec& spec, double sample_rate, std::uint32_t channels) {
-    const CascadeSpec& c = spec.cascade;
-    if (c.voicing == nullptr || channels < 1 || channels > kMaxChannels) return false;
-    v_ = c.voicing;
-    boost_ = c.boost;
-    channel_ = c.channel;
+    if (!spec.cascade.on || channels < 1 || channels > kMaxChannels) return false;
+    v_ = spec.cascade.voicing;
     channels_ = channels;
     factor_ = sample_rate < 60000.0 ? 4 : 2;
     top_rate_ = sample_rate * factor_;
     if (!os_.prepare(factor_, channels, kChunk)) return false;
     Channel& first = ch_[0];
     first = Channel{};
-    for (std::uint32_t k = 0; k < v_->stages; ++k) {
-        const StageSpec& s = v_->stage[k];
+    for (std::uint32_t k = 0; k < v_.stages; ++k) {
+        const StageSpec& s = v_.stage[k];
         Stage& stage = first.stage[k];
         if (!build_triode_curve(s, &stage.curve)) return false;
         stage.coupling.a = pole(s.high_pass_hz, top_rate_);
         stage.miller.a = pole(s.low_pass_hz, top_rate_);
         stage.divider = s.divider;
     }
-    if (!build_power_curve(power_of(c.half_power), &first.power)) return false;
-    first.stack.prepare(top_rate_, v_->stack);
+    if (!build_power_curve(v_.power, &first.power)) return false;
+    first.stack.prepare(top_rate_, v_.stack);
+    first.bright.a = pole(kBrightHz, top_rate_);
     first.iron_low.a = pole(kIronLowHz, top_rate_);
     first.iron_high.a = pole(kIronHighHz, top_rate_);
     for (std::uint32_t ch = 1; ch < channels; ++ch) ch_[ch] = first;
@@ -141,13 +136,13 @@ void CascadeAmp::calibrate(double sample_rate) {
 }
 
 void CascadeAmp::clear(Channel& ch) noexcept SONORA_RT {
-    for (std::uint32_t k = 0; k < v_->stages; ++k) {
+    for (std::uint32_t k = 0; k < v_.stages; ++k) {
         ch.stage[k].coupling.z = ch.stage[k].miller.z = 0.0;
         ch.stage[k].curve.reset();
     }
     ch.stack.reset();
-    ch.iron_low.z = ch.iron_high.z = 0.0;
-    for (dsp::SvfState* s : {&ch.snub, &ch.body, &ch.presence, &ch.depth, &ch.resonance, &ch.coil}) s->reset();
+    ch.iron_low.z = ch.iron_high.z = ch.bright.z = ch.cut.z = 0.0;
+    for (dsp::SvfState* s : {&ch.snub, &ch.body, &ch.scoop, &ch.presence, &ch.depth, &ch.resonance, &ch.coil}) s->reset();
     ch.power.reset();
     ch.sag_env = 0.0;
 }
@@ -157,59 +152,74 @@ void CascadeAmp::reset() noexcept SONORA_RT {
     input_.reset();
     mono_ = true;
     for (std::uint32_t c = 0; c < channels_; ++c) clear(ch_[c]);
+    now_ = target_;
 }
 
 void CascadeAmp::set_tone(const HeadKnobs& k, bool jump) noexcept SONORA_RT {
     const std::uint32_t ramp = jump ? 0 : kChunk * factor_;
-    const auto at_knob = [](const HeadKnobs& h, HeadKnob n) { return h.pos[at(n)]; };
-    const auto moved = [&](HeadKnob n) { return jump || at_knob(k, n) != at_knob(knobs_, n); };
-    if (moved(HeadKnob::Presence)) {
-        const double db = 10.0 * kPresenceDb * (at_knob(k, HeadKnob::Presence) - 0.5);
-        presence_.ramp_to(matched(dsp::Shape::HighShelf, kPresenceHz, kButterworth, db, top_rate_), ramp);
+    const CascadeKnobs& n = v_.knobs;
+    const auto moved = [&](std::uint8_t i) { return i != kNoKnob && (jump || k.pos[i] != knobs_.pos[i]); };
+    if (moved(n.presence)) {
+        const double db = 10.0 * v_.presence_step_db * (k.pos[n.presence] - 0.5);
+        presence_.ramp_to(matched(dsp::Shape::HighShelf, v_.presence_hz, kButterworth, db, top_rate_), ramp);
     }
-    if (moved(HeadKnob::Depth)) {
-        const double db = 10.0 * kDepthDb * (at_knob(k, HeadKnob::Depth) - 0.5);
-        depth_.ramp_to(matched(dsp::Shape::LowShelf, kDepthHz, kButterworth, db, top_rate_), ramp);
+    if (moved(n.depth)) {
+        const double db = 10.0 * v_.depth_step_db * (k.pos[n.depth] - 0.5);
+        depth_.ramp_to(matched(dsp::Shape::LowShelf, v_.depth_hz, kButterworth, db, top_rate_), ramp);
     }
-    // Rhythm's tone knobs are lead's too.
-    const std::uint32_t bank = channel_ == 0 ? 0 : 1;
-    const HeadKnob bass = channel_knob(HeadKnob::Bass, bank), middle = channel_knob(HeadKnob::Middle, bank),
-                   treble = channel_knob(HeadKnob::Treble, bank);
-    if (moved(bass) || moved(middle) || moved(treble)) {
-        const double b = dsp::tone_stack_log_taper(at_knob(k, bass));
+    if (moved(n.cut)) cut_pole_ = pole(kCutOpenHz * std::pow(kCutShutHz / kCutOpenHz, k.pos[n.cut]), top_rate_);
+    if (moved(n.bass) || moved(n.middle) || moved(n.treble)) {
+        const auto at_or_noon = [&](std::uint8_t i) { return i == kNoKnob ? 0.5 : k.pos[i]; };
+        const double b = dsp::tone_stack_log_taper(at_or_noon(n.bass));
         for (std::uint32_t c = 0; c < channels_; ++c)
-            ch_[c].stack.set(at_knob(k, treble), b, at_knob(k, middle));
+            ch_[c].stack.set(at_or_noon(n.treble), b, at_or_noon(n.middle));
     }
 }
 
 void CascadeAmp::set_knobs(const HeadKnobs& k, bool jump) noexcept SONORA_RT {
     input_.set(k.gate_db, k.tight_hz, jump ? 0 : kChunk);
     set_tone(k, jump);
-    target_.gain = v_->gain_at_noon * pot(k.pos[at(channel_knob(HeadKnob::Gain, channel_))]);
-    target_.master = v_->drive_at_noon * pot(k.pos[at(channel_knob(HeadKnob::Master, channel_))]);
+    const CascadeKnobs& n = v_.knobs;
+    const auto turned = [&](std::uint8_t i) { return i == kNoKnob ? 1.0 : pot(k.pos[i]); };
+    target_.gain = v_.gain_at_noon * turned(n.gain);
+    // The second pot: a channel of its own beside the first, or a volume after it.
+    target_.gain2 = (v_.jumpered ? v_.gain_at_noon : 1.0) * turned(n.gain2);
+    target_.master = v_.drive_at_noon * turned(n.master);
+    // The bright capacitor bridges the Gain pot: all of it at 0, none at 10.
+    target_.bright = n.bright != kNoKnob && k.pos[n.bright] >= 0.5
+                         ? kBrightMax * (1.0 - (n.gain == kNoKnob ? 0.5 : k.pos[n.gain]))
+                         : 0.0;
     if (jump) now_ = target_;
-    sag_depth_ = kSagShare * 0.01 * k.sag;
+    sag_depth_ = v_.power.sag * 0.01 * k.sag;
     knobs_ = k;
 }
 
 double CascadeAmp::tick(Channel& ch, double x, const Drive& d) noexcept SONORA_RT {
     double v = x;
-    for (std::uint32_t k = 0; k < v_->stages; ++k) {
-        if (k != v_->boost_at || boost_) v = ch.stage[k].tick(v);
-        if (k == v_->stack_after) v = ch.stack.tick(v);
-        if (k == v_->gain_after) v *= d.gain;
+    for (std::uint32_t k = 0; k < v_.stages; ++k) {
+        v = ch.stage[k].tick(v);
+        if (k == v_.stack_after) v = ch.stack.tick(v);
+        if (k == v_.gain_after) {
+            const double treble = ch.bright.high(v);
+            v = v_.jumpered ? d.gain * (v + treble) + d.gain2 * v : d.gain * (v + d.bright * treble);
+        }
+        if (k == v_.gain2_after) v *= d.gain2;
     }
     v = ch.snub.tick(snub_, v);
     v = ch.body.tick(body_, v);
+    v = ch.scoop.tick(scoop_, v);
     v *= d.master;
-    v = ch.presence.tick(presence_.next(), v);
-    v = ch.depth.tick(depth_.next(), v);
+    if (v_.knobs.presence != kNoKnob) v = ch.presence.tick(presence_.next(), v);
+    if (v_.knobs.depth != kNoKnob) v = ch.depth.tick(depth_.next(), v);
+    if (v_.knobs.cut != kNoKnob) {
+        ch.cut.a = cut_pole_;
+        v = ch.cut.low(v);
+    }
     const double ratio = 1.0 - sag_depth_ * dsp::clamp(ch.sag_env, 0.0, 1.0);
     v = ratio * ch.power.process(v / ratio);
     ch.sag_env += sag_step_ * (std::fabs(v) / kPlateVolts - ch.sag_env);
     v = ch.iron_high.low(ch.iron_low.high(v)) / kPlateVolts;
-    v = ch.coil.tick(coil_, ch.resonance.tick(resonance_, v));
-    return v;
+    return ch.coil.tick(coil_, ch.resonance.tick(resonance_, v));
 }
 
 void CascadeAmp::process(float* const* io, std::uint32_t frames) noexcept SONORA_RT {
@@ -221,7 +231,8 @@ void CascadeAmp::process(float* const* io, std::uint32_t frames) noexcept SONORA
     }
     input_.process(io, channels_, frames);
     const std::uint32_t n = frames * factor_;
-    const Drive step = {(target_.gain - now_.gain) / n, (target_.master - now_.master) / n};
+    const Drive step = {(target_.gain - now_.gain) / n, (target_.gain2 - now_.gain2) / n,
+                        (target_.master - now_.master) / n, 0.0};
     double* top[kMaxChannels] = {};
     for (std::uint32_t c = 0; c < channels_; ++c) top[c] = os_.up(c, io[c], frames);
     const std::uint32_t playing = mono_ ? 1 : channels_;
@@ -233,13 +244,17 @@ void CascadeAmp::process(float* const* io, std::uint32_t frames) noexcept SONORA
         Drive d = now_;
         for (std::uint32_t i = 0; i < n; ++i) {
             d.gain += step.gain;
+            d.gain2 += step.gain2;
             d.master += step.master;
+            d.bright += dsp::clamp(target_.bright - d.bright, -bright_step_, bright_step_);
             top[c][i] = level_ * tick(ch_[c], kVoltsPerFs * top[c][i], d);
         }
     }
     for (std::uint32_t c = playing; c < channels_; ++c) std::memcpy(top[c], top[0], n * sizeof(double));
     for (std::uint32_t c = 0; c < channels_; ++c) os_.down(c, io[c], frames);
+    const double reached = now_.bright + dsp::clamp(target_.bright - now_.bright, -bright_step_ * n, bright_step_ * n);
     now_ = target_;
+    now_.bright = reached;
 }
 
 }  // namespace sonora::native::amp

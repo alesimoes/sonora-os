@@ -77,12 +77,22 @@ std::vector<double> signature(const HeadSpec& h) {
     const std::vector<double> power = signature(h.power);
     s.insert(s.end(), power.begin(), power.end());
     // A cascade head has no parts: its switches are these.
-    if (h.cascade.voicing != nullptr)
-        s.insert(s.end(), {double(h.cascade.channel), double(h.cascade.boost), double(h.cascade.half_power)});
+    if (h.cascade.on) {
+        const amp::CascadeChannel& c = h.cascade.voicing;
+        for (std::uint32_t i = 0; i < c.stages; ++i) {
+            const amp::StageSpec& t = c.stage[i];
+            s.insert(s.end(), {t.r_cathode, t.high_pass_hz, t.low_pass_hz, t.divider});
+        }
+        s.insert(s.end(), {double(c.stages), double(c.stack_after), double(c.gain_after), double(c.gain2_after),
+                           double(c.jumpered), c.gain_at_noon, c.drive_at_noon, c.body_db, c.scoop_db,
+                           c.presence_step_db, c.depth_step_db, c.output_ohms, c.power.device.mu, c.power.supply_v,
+                           c.power.bias_v, c.power.r_plate_to_plate, c.power.sag, double(c.knobs.gain),
+                           double(c.knobs.master), double(c.knobs.bass), double(c.knobs.presence)});
+    }
     return s;
 }
 
-std::vector<Position> positions(std::uint32_t head, std::uint32_t channels) {
+std::vector<Position> positions(std::uint32_t head, std::uint32_t channels, const amp::HeadEntry* table) {
     std::vector<Position> out;
     std::set<std::vector<double>> seen;
     for (std::uint32_t c = 0; c < channels; ++c)
@@ -97,7 +107,7 @@ std::vector<Position> positions(std::uint32_t head, std::uint32_t channels) {
             s.tube_rectifier = bits & 32;
             s.pentodes = bits & 64;
             s.half_power = bits & 128;
-            const HeadSpec spec = amp::kHeads[head].spec(s);
+            const HeadSpec spec = table[head].spec(s);
             if (seen.insert(signature(spec)).second) out.push_back({s, spec});
         }
     return out;

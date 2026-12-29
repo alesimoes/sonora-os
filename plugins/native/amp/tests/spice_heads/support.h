@@ -25,7 +25,8 @@ struct Position {
     amp::HeadSwitches switches;
     amp::HeadSpec spec;
 };
-std::vector<Position> positions(std::uint32_t head, std::uint32_t channels);
+std::vector<Position> positions(std::uint32_t head, std::uint32_t channels,
+                                const amp::HeadEntry* table = amp::kHeads);
 
 // The knobs, by HeadKnob's number, a cascade head (no parts list) answers to.
 std::vector<std::uint32_t> heard_knobs(const amp::HeadSpec& spec);

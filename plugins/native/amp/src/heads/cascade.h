@@ -2,8 +2,8 @@
 //
 // A head played as a cascade of gain stages (ADR-0417 amendment 2): every
 // valve a static curve solved from its device law (valve_curves.h), with the
-// coupling and plate networks between them as filters. Data only; cascade_amp.h
-// plays it.
+// coupling and plate networks between them as filters. Data only: a head's
+// function fills it from its switches, cascade_amp.h plays it.
 #pragma once
 
 #include <cstdint>
@@ -15,26 +15,50 @@ namespace sonora::native::amp {
 
 constexpr std::uint32_t kMaxCascadeStages = 5;
 constexpr std::uint32_t kNoStage = kMaxCascadeStages;
+constexpr std::uint8_t kNoKnob = 255;
 
-struct CascadeChannel {
-    std::uint32_t stages;
-    // In StageSpec, high_pass_hz is the coupling network before the valve,
-    // low_pass_hz its Miller and plate capacitance, divider what follows.
-    StageSpec stage[kMaxCascadeStages];
-    std::uint32_t boost_at;    // the stage only "boost" puts in, or kNoStage
-    std::uint32_t stack_after; // the tone stack follows this stage
-    std::uint32_t gain_after;  // and the Gain pot this one (after the stack, if both)
-    dsp::ToneStackCircuit stack;
-    double gain_at_noon;       // volts per volt of the Gain pot's network at 5
-    double drive_at_noon;      // volts per volt from the preamp to the power grids, Master at 5
-    double snub_hz;            // second order, ahead of the power stage: the plate snubbers
-    double body_hz, body_db;   // a bell ahead of the power stage (voicing)
+// The HeadKnob (head_spec.h) each control of a channel is; kNoKnob: the panel
+// has none and the engine does not read it.
+struct CascadeKnobs {
+    std::uint8_t gain = kNoKnob, gain2 = kNoKnob, bass = kNoKnob, middle = kNoKnob, treble = kNoKnob,
+                 presence = kNoKnob, master = kNoKnob, depth = kNoKnob, cut = kNoKnob, bright = kNoKnob;
 };
 
+struct CascadeChannel {
+    std::uint32_t stages = 0;
+    // In StageSpec, high_pass_hz is the coupling network before the valve,
+    // low_pass_hz its Miller and plate capacitance, divider what follows.
+    StageSpec stage[kMaxCascadeStages] = {};
+    std::uint32_t stack_after = 0;  // the tone stack follows this stage
+    std::uint32_t gain_after = 0;   // and the Gain pot this one (after the stack, if both)
+    std::uint32_t gain2_after = kNoStage;
+    // The two pots are two channels side by side, the first bright, mixed into
+    // the next grid ("jumpered"), not one after the other.
+    bool jumpered = false;
+    dsp::ToneStackCircuit stack;
+    double gain_at_noon = 0.2;   // volts per volt of the Gain pot's network at 5
+    double drive_at_noon = 1.0;  // volts per volt from the preamp to the power grids, Master at 5
+    double snub_hz = 4000.0;     // second order, ahead of the power stage: the plate snubbers
+    double body_hz = 130.0, body_db = 0.0;    // a bell ahead of the power stage
+    double scoop_hz = 500.0, scoop_db = 0.0;  // another, for a notch switch
+    double presence_hz = 3000.0, presence_step_db = 0.6;  // per division from noon
+    double depth_hz = 110.0, depth_step_db = 1.0;
+    PowerSpec power = {};  // sag: the share of the drive the supply loses at full swing, SAG at 100 %
+    // The amplifier's output resistance over the speaker's nominal: about 1
+    // with a feedback loop, several without.
+    double output_ohms = 1.0;
+    CascadeKnobs knobs;
+};
+
+// One resistance-loaded stage on a 300 V supply with a 100k plate load.
+constexpr StageSpec cascade_stage(double r_cathode, double coupling_hz, double plate_hz, double divider,
+                                  double r_source = 220e3, bool bypassed = true) noexcept {
+    return {300.0, 100e3, r_cathode, bypassed, r_source, coupling_hz, plate_hz, divider};
+}
+
 struct CascadeSpec {
-    const CascadeChannel* voicing = nullptr;  // null: not a cascade head
-    std::uint32_t channel = 0;
-    bool boost = false, half_power = false;
+    bool on = false;  // false: not a cascade head
+    CascadeChannel voicing;
 };
 
 }  // namespace sonora::native::amp

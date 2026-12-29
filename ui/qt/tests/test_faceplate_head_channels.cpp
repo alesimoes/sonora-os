@@ -98,7 +98,7 @@ std::set<std::string> read_on(std::uint32_t head, std::uint32_t step) {
         if (p.switches.channel != channel) continue;
         for (std::uint32_t i = 0; i < p.spec.cells; ++i) pots(p.spec.cell[i]);
         pots(p.spec.inverter);
-        if (p.spec.cascade.voicing != nullptr)
+        if (p.spec.cascade.on)
             for (std::uint32_t knob : heads::heard_knobs(p.spec)) out.insert(kKnobKeys[knob]);
         for (const Switch& s : kSwitches) {
             amp::HeadSwitches thrown = p.switches;

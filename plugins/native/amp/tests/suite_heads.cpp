@@ -66,18 +66,20 @@ std::vector<float> chord(double seconds) {
 
 // The head as AS Amp plays it: its matched cabinet, with `speaker` in it
 // (1 is the catalogue's first; 0 is the matched one).
-HeadSpec loaded(std::uint32_t head, const HeadSwitches& sw, std::uint32_t speaker, const char** error) {
+HeadSpec loaded(std::uint32_t head, const HeadSwitches& sw, std::uint32_t speaker, const char** error,
+                const amp::HeadEntry* table) {
     const std::uint32_t voice = amp::kFirstHead + head;
     cabinets::RigChoices choices;
     choices.speaker = speaker;
-    return amp::loaded_head(voice, sw, cabinets::rig(voice, choices), error);
+    return amp::loaded_head(voice, sw, cabinets::rig(voice, choices), error, table);
 }
 
 // Every circuit a head has, on every speaker, played with each gain at 10: it
 // prepares, stays finite, never restarts or misses the loop, and keeps one
 // latency. The loop closes around the speaker's impedance, so a count with one
 // speaker says nothing of the others.
-void plays_every_position(Suite& s, const std::string& name, std::uint32_t head, const std::vector<Position>& all) {
+void plays_every_position(Suite& s, const std::string& name, std::uint32_t head, const std::vector<Position>& all,
+                          const amp::HeadEntry* table) {
     HeadKnobs k;
     for (HeadKnob g : {HeadKnob::Gain, HeadKnob::Gain2, HeadKnob::Gain3, HeadKnob::Master, HeadKnob::Master2,
                        HeadKnob::Master3})
@@ -92,7 +94,7 @@ void plays_every_position(Suite& s, const std::string& name, std::uint32_t head,
     for (std::uint32_t speaker = 1; speaker <= cabinets::kSpeakerCount; ++speaker)
         for (const Position& p : all) {
             const char* error = "";
-            const HeadSpec spec = loaded(head, p.switches, speaker, &error);
+            const HeadSpec spec = loaded(head, p.switches, speaker, &error, table);
             if (spec.empty()) {
                 ++refused;
                 why = error;
@@ -128,7 +130,8 @@ void plays_every_position(Suite& s, const std::string& name, std::uint32_t head,
 // Silence in, silence out, from rest and after the pots have moved in it: a pot
 // that moves a plate's rest must not be heard, nor may the loop's solver leave
 // its last bits going round.
-void silence_stays_silent(Suite& s, const std::string& name, std::uint32_t head, const std::vector<Position>& all) {
+void silence_stays_silent(Suite& s, const std::string& name, std::uint32_t head, const std::vector<Position>& all,
+                          const amp::HeadEntry* table) {
     HeadKnobs low, high;
     for (HeadKnob g : {HeadKnob::Gain, HeadKnob::Gain2, HeadKnob::Gain3, HeadKnob::Master, HeadKnob::Master2,
                        HeadKnob::Master3}) {
@@ -141,7 +144,7 @@ void silence_stays_silent(Suite& s, const std::string& name, std::uint32_t head,
         for (HeadQuality q : {HeadQuality::Standard, HeadQuality::Eco}) {
             const char* error = "";
             HeadEngine e;
-            if (!e.prepare(loaded(head, p.switches, 0, &error), q, kFs, 2))
+            if (!e.prepare(loaded(head, p.switches, 0, &error, table), q, kFs, 2))
                 return s.fail(name + ": silence: " + e.error());
             e.set_knobs(low, true);
             for (std::uint32_t b = 0; b < kBlocks; ++b) {
@@ -161,7 +164,8 @@ void silence_stays_silent(Suite& s, const std::string& name, std::uint32_t head,
 // moves the oscillation's phase, and the two outputs never agree again. Played
 // hard and half as hard, for a loop can be stable at rest and not when its
 // valves conduct, with the most feedback at the top (presence at 0) and at noon.
-void forgets_a_click(Suite& s, const std::string& name, std::uint32_t head, const std::vector<Position>& all) {
+void forgets_a_click(Suite& s, const std::string& name, std::uint32_t head, const std::vector<Position>& all,
+                     const amp::HeadEntry* table) {
     const std::vector<float> in = chord(measure::quick() ? 0.25 : 0.5);
     double worst = -300.0;
     std::string where;
@@ -170,7 +174,7 @@ void forgets_a_click(Suite& s, const std::string& name, std::uint32_t head, cons
             if (measure::quick() && q == HeadQuality::Eco) continue;
             const char* error = "";
             HeadEngine e;
-            if (!e.prepare(loaded(head, all[p].switches, 0, &error), q, kFs, 2))
+            if (!e.prepare(loaded(head, all[p].switches, 0, &error, table), q, kFs, 2))
                 return s.fail(name + ": click: " + e.error());
             for (double gain : {0.5, 1.0})
                 for (double presence : {0.0, 0.5}) {
@@ -299,9 +303,10 @@ void stated_ranges(Suite& s, const std::string& name, const HeadSpec& h, const H
 
 }  // namespace
 
-void heads_hold(Suite& s) {
+// What AS Amp plays: the same play checks as the circuits'.
+void voicings_hold(Suite& s) {
     for (std::uint32_t h = 0; h < amp::kHeadCount; ++h) {
-        const std::string name = amp::kHeads[h].name;
+        const std::string name = std::string(amp::kHeads[h].name) + " (played)";
         const HeadFacts f = facts_of(h);
         HeadSwitches past = f.switches, last = f.switches;
         past.channel = 2;
@@ -311,22 +316,40 @@ void heads_hold(Suite& s) {
                     signature(amp::kHeads[h].spec(past)) != signature(amp::kHeads[h].spec(last)), 0,
                     signature(amp::kHeads[h].spec(past)) == signature(amp::kHeads[h].spec(last)), "");
         const std::vector<Position> all = positions(h, f.channels);
+        plays_every_position(s, name, h, all, amp::kHeads);
+        silence_stays_silent(s, name, h, all, amp::kHeads);
+        forgets_a_click(s, name, h, all, amp::kHeads);
+    }
+}
+
+void heads_hold(Suite& s) {
+    voicings_hold(s);
+    for (std::uint32_t h = 0; h < amp::kHeadCount; ++h) {
+        const std::string name = amp::kCircuits[h].name;
+        const HeadFacts f = facts_of(h);
+        const std::vector<Position> all = positions(h, f.channels, amp::kCircuits);
         const char* error = "";
-        const HeadSpec printed = loaded(h, f.switches, 0, &error);
+        const HeadSpec printed = loaded(h, f.switches, 0, &error, amp::kCircuits);
+        // Bulwark has no printed circuit; test_head_bulwark*.cpp has its checks.
+        if (printed.cascade.on) continue;
         if (printed.empty()) {
             s.fail(name + ": " + error);
             continue;
         }
+        HeadSwitches past = f.switches, last = f.switches;
+        past.channel = 2;
+        last.channel = f.channels - 1;
+        if (f.channels < 3)
+            s.check(name + ": a channel past the last is the last",
+                    signature(amp::kCircuits[h].spec(past)) != signature(amp::kCircuits[h].spec(last)), 0,
+                    signature(amp::kCircuits[h].spec(past)) == signature(amp::kCircuits[h].spec(last)), "");
         std::uint32_t assumed = 0;
         for (const Position& p : all) assumed = std::max(assumed, assumed_in(p.spec));
         s.check(name + ": assumed parts, worst switch position", assumed, f.assumed_parts, assumed <= f.assumed_parts,
                 "parts");
-        plays_every_position(s, name, h, all);
-        silence_stays_silent(s, name, h, all);
-        forgets_a_click(s, name, h, all);
-        // A cascade head has no transformer, operating point, loop or parts to
-        // hold to; test_head_bulwark*.cpp has its own checks.
-        if (printed.cascade.voicing != nullptr) continue;
+        plays_every_position(s, name, h, all, amp::kCircuits);
+        silence_stays_silent(s, name, h, all, amp::kCircuits);
+        forgets_a_click(s, name, h, all, amp::kCircuits);
         const dsp::Value& winding = printed.power.transformer.winding_f;
         s.check(name + ": winding capacitance", winding.v * 1e9, 0.0, winding.v > 0.0, "nF");
         printed_volts(s, name, printed, f);

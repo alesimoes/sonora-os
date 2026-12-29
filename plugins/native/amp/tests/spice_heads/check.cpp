@@ -71,7 +71,7 @@ int main(int argc, char** argv) {
     suites::amp_heads::Report r;
     // A cascade head has no netlist of its own.
     for (std::uint32_t h = 0; h < amp::kHeadCount; ++h)
-        if (sonora::native::amp::kHeads[h].spec({}).cascade.voicing == nullptr)
+        if (!sonora::native::amp::kCircuits[h].spec({}).cascade.on)
             suites::amp_heads::check_head(h, std::string(argv[1]) + "/" + suites::amp_heads::head_dir(h), r);
     std::printf("heads against SPICE: %d checks, %d failed\n", r.checks, r.failures);
     return r.failures == 0 ? 0 : 1;

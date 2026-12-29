@@ -5,12 +5,13 @@
 
 namespace sonora::native::amp {
 
-HeadSpec loaded_head(std::uint32_t voice, const HeadSwitches& s, const cabinets::Rig& r, const char** error) {
+HeadSpec loaded_head(std::uint32_t voice, const HeadSwitches& s, const cabinets::Rig& r, const char** error,
+                     const HeadEntry* table) {
     if (voice < kFirstHead || voice >= kFirstHead + kHeadCount) {
         *error = "no such head";
         return HeadSpec();
     }
-    HeadSpec h = kHeads[voice - kFirstHead].spec(s);
+    HeadSpec h = table[voice - kFirstHead].spec(s);
     if (h.empty()) {
         *error = "this head has no circuit yet";
         return HeadSpec();

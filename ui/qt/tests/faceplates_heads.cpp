@@ -47,7 +47,7 @@ std::set<std::string> read_by_the_circuit(std::uint32_t head) {
     for (const heads::Position& p : heads::positions(head, channels)) {
         for (std::uint32_t i = 0; i < p.spec.cells; ++i) add_pots(p.spec.cell[i], out);
         add_pots(p.spec.inverter, out);
-        if (p.spec.cascade.voicing != nullptr)
+        if (p.spec.cascade.on)
             for (std::uint32_t k : heads::heard_knobs(p.spec)) out.insert(kKnobKeys[k]);
         // A switch is read when throwing it, from here, gives another circuit.
         for (const Switch& s : kSwitches) {

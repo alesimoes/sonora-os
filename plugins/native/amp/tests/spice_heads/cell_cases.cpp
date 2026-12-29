@@ -198,7 +198,7 @@ std::string head_dir(std::uint32_t head) {
 
 HeadCases head_cases(std::uint32_t head) {
     HeadCases out;
-    const std::vector<Position> all = positions(head, facts_of(head).channels);
+    const std::vector<Position> all = positions(head, facts_of(head).channels, amp::kCircuits);
     std::set<std::vector<double>> supplies;
     for (std::size_t p = 0; p < all.size(); ++p) {
         const char* error = "not written";

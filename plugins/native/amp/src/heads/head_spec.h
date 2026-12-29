@@ -103,7 +103,7 @@ struct HeadSpec {
     dsp::PowerStageSpec power;
     // A head played by cascade_amp.h instead: no cells; of `power`, the load.
     CascadeSpec cascade;
-    bool empty() const noexcept { return cells == 0 && cascade.voicing == nullptr; }
+    bool empty() const noexcept { return cells == 0 && !cascade.on; }
 };
 
 }  // namespace sonora::native::amp

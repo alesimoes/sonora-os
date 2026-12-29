@@ -18,7 +18,7 @@
 // nominal impedance, the voltage follows |Z| / (|Z| + Ro), a bell at the
 // resonance and a rise with the coil's inductance (cab_load.h's Z).
 //
-// Latency depends on the rate alone, never on a switch or the quality.
+// Latency depends on the rate alone, never on a head, a switch or the quality.
 #pragma once
 
 #include <array>
@@ -39,8 +39,7 @@ public:
     static constexpr std::uint32_t kMaxChannels = VoiceInput::kMaxChannels;
     static constexpr std::uint32_t kChunk = 16;
 
-    // Not real-time. `spec.cascade.voicing` is set; spec.power.load is the
-    // rig's speaker.
+    // Not real-time. `spec.cascade` is on; spec.power.load is the rig's speaker.
     bool prepare(const HeadSpec& spec, double sample_rate, std::uint32_t channels);
     std::uint32_t latency() const noexcept { return latency_; }
     double level() const noexcept { return level_; }
@@ -65,12 +64,13 @@ private:
         std::array<Stage, kMaxCascadeStages> stage;
         dsp::ToneStack stack;
         OnePole iron_low, iron_high;
-        dsp::SvfState snub, body, presence, depth, resonance, coil;
+        OnePole bright, cut;
+        dsp::SvfState snub, body, scoop, presence, depth, resonance, coil;
         dsp::ValveCurve power;
         double sag_env = 0.0;
     };
     struct Drive {
-        double gain = 0.0, master = 0.0;
+        double gain = 0.0, gain2 = 0.0, master = 0.0, bright = 0.0;
     };
 
     void design(const HeadSpec& spec);
@@ -79,15 +79,15 @@ private:
     void set_tone(const HeadKnobs& k, bool jump) noexcept SONORA_RT;
     void clear(Channel& ch) noexcept SONORA_RT;
 
-    const CascadeChannel* v_ = nullptr;
-    bool boost_ = false;
-    std::uint32_t channel_ = 0, channels_ = 0, factor_ = 1, latency_ = 0;
+    CascadeChannel v_;
+    std::uint32_t channels_ = 0, factor_ = 1, latency_ = 0;
     double top_rate_ = 0.0, level_ = 1.0, sag_step_ = 0.0, sag_depth_ = 0.0;
     // Both inputs the same bits since reset(): one channel plays for both.
     bool mono_ = true;
     Drive now_, target_;
     HeadKnobs knobs_;
-    dsp::SvfState::Derived snub_, body_, resonance_, coil_;
+    dsp::SvfState::Derived snub_, body_, scoop_, resonance_, coil_;
+    double cut_pole_ = 0.0, bright_step_ = 0.0;
     dsp::SvfRamp presence_, depth_;
     dsp::Oversampler os_;
     VoiceInput input_;

@@ -84,7 +84,7 @@ int spice_generate_heads(const std::string& dir, const std::string& ngspice, con
     bool ok = true;
     // A cascade head has no netlist of its own.
     for (std::uint32_t h = 0; h < amp::kHeadCount; ++h)
-        if (amp::kHeads[h].spec({}).cascade.voicing == nullptr)
+        if (!amp::kCircuits[h].spec({}).cascade.on)
             ok = generate_head(h, dir + "/" + head_dir(h), ngspice, work, version) && ok;
     return ok ? 0 : 1;
 }

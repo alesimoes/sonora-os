@@ -38,13 +38,16 @@ void switches() {
     for (std::uint32_t ch = 0; ch < 3; ++ch) {
         const HeadSpec h = head(ch, true);
         const std::string where = "channel " + std::to_string(ch);
-        check(h.cells == 0 && h.cascade.voicing != nullptr && !h.empty(), where + ": a cascade");
-        check(h.cascade.voicing->stages == (ch == 0 ? 2u : 5u), where + ": stages");
-        check(h.cascade.boost == (ch > 0), where + ": boost on rhythm and lead only");
+        check(h.cells == 0 && h.cascade.on && !h.empty(), where + ": a cascade");
+        check(h.cascade.voicing.stages == (ch == 0 ? 2u : 5u), where + ": stages");
+        check(head(ch).cascade.voicing.stages == (ch == 0 ? 2u : 4u), where + ": boost on rhythm and lead only");
     }
-    check(head(7).cascade.voicing == head(2).cascade.voicing, "a channel past the last");
-    check(head(1).cascade.voicing != head(2).cascade.voicing, "rhythm and lead differ");
-    check(!head(1).cascade.half_power && head(1, false, true).cascade.half_power, "half power");
+    const auto drive = [](std::uint32_t ch) { return head(ch).cascade.voicing.gain_at_noon; };
+    check(head(7).cascade.voicing.snub_hz == head(2).cascade.voicing.snub_hz && drive(7) == drive(2),
+          "a channel past the last");
+    check(drive(1) != drive(2), "rhythm and lead differ");
+    check(head(1).cascade.voicing.power.r_plate_to_plate > head(1, false, true).cascade.voicing.power.r_plate_to_plate,
+          "half power");
 }
 
 std::vector<float> noise(std::size_t frames) {
