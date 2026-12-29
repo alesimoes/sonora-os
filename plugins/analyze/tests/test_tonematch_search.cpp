@@ -271,6 +271,21 @@ void test_recover_shape() {
     check(all_green(o.res), "shape: every feature green");
 }
 
+// A chain's cost as the search measures a candidate: the DI's notes as the
+// pitch hint. features_of() tracks the rendered audio itself, which reads the
+// same chain differently (seed here: 29.74 against 29.83), so its number is
+// not comparable with SearchResult::cost.
+double cost_as_searched(const ChainProposal& chain, const FeatureSet& reference) {
+    MonoBuffer audio;
+    check(render_through(chain, search_di(), audio), "render a candidate");
+    tmt::ToneFeatureExtractor ex;
+    ex.set_note_hint(tmt::di_note_hint(search_di()));
+    FeatureSet f;
+    std::string err;
+    check(ex.extract(audio, guitar_profile(), f, err), "candidate features: " + err);
+    return tmt::candidate_cost(guitar_profile(), reference, f);
+}
+
 // The whole seed chain at once: pre-EQ, saturator, post-EQ.
 void test_full_chain() {
     const ChainProposal target = chain_of({
@@ -290,8 +305,9 @@ void test_full_chain() {
     const int evals = quick() ? 37 : 400;
     const Outcome o = search(ref, search_di(), seed, evals);
     report("full chain", o);
-    std::printf("  seed cost %.2f -> %.2f\n", seed_cost, o.res.cost);
-    check(o.res.cost <= seed_cost, "the result is never worse than the seed");
+    const double seed_searched = cost_as_searched(seed, o.reference);
+    std::printf("  seed cost %.2f (%.2f as searched) -> %.2f\n", seed_cost, seed_searched, o.res.cost);
+    check(o.res.cost <= seed_searched, "the result is never worse than the seed");
     check(o.res.evaluations <= evals, "budget kept");
     // The plan's bar needs the full budget: 15 dimensions do not converge in a quick one.
     if (!quick()) {
