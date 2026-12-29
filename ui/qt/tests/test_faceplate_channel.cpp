@@ -154,7 +154,7 @@ int panel() {
         click(r, named(plate, k("faceButtonArea_") + k(name)));
     // The pointer still rests on the last button: its hint stays away, or it
     // would come up after its delay over the knobs around it.
-    const QQuickItem* used = named(plate, k("faceButton_gate_mode_0"));
+    QQuickItem* used = named(plate, k("faceButton_gate_mode_0"));
     CHECK(used != nullptr && named(used, k("faceButtonTip")) != nullptr);
     CHECK(!named(used, k("faceButtonTip"))->property("shown").toBool());
     CHECK(step(r, "filter_pos") == 2 && step(r, "order") == 1 && step(r, "eq_type") == 1 && step(r, "gate_mode") == 0);
