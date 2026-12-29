@@ -25,6 +25,8 @@
 #include <memory>
 
 #include "assistant_hookup.h"
+#include "boot_splash.h"
+#include "loading_hookup.h"
 #include "refx_process_source.h"
 #include "audio_device_controls.h"
 #include "audio_output_controls.h"
@@ -102,6 +104,7 @@
 #include "sonora/client/socket_engine.h"
 #include "sonora/peak_file.h"
 #include "sonora/platform/ipc.h"
+#include "sonora/version.h"
 #include "plugin_preset_files.h"
 #include "sonora/presets/disk_preset_files.h"
 #include "sonora/presets/param_preset_library.h"
@@ -226,10 +229,24 @@ int main(int argc, char** argv) {
         std::fprintf(stderr, "sonora-ui: %s\n", keymap_dir_notice.c_str());
     }
 
+    // Up from here until the main window has drawn. Never in a picture or a
+    // measurement.
+    const bool splash_wanted = a.opt.scene == nullptr && a.opt.screenshot.isEmpty() &&
+                               !a.opt.capture_size.isValid() && a.opt.measure_s <= 0;
+    register_types();   // the splash's Theme
+    BootSplash splash(splash_wanted, a.opt.kiosk, QString::fromLatin1(sonora::version::kProductName),
+                      QString::fromLatin1(sonora::version::version()));
+    splash.say(QStringLiteral("Connecting to the engine"), 0.05);
+
     // The real engine when one listens; the fake otherwise (engine_link.h).
     EngineLink engine_link_;
     if (const int status = open_engine_link(
-            a.opt, engine_link_, [&app, &a](const QString& reason) { return show_refusal(app, a.opt, reason); });
+            a.opt, engine_link_,
+            [&app, &a, &splash](const QString& reason) {
+                splash.hide();
+                return show_refusal(app, a.opt, reason);
+            },
+            [&splash]() { splash.hide(); });
         status >= 0) {
         return status;
     }
@@ -245,6 +262,7 @@ int main(int argc, char** argv) {
         // can fix it. A version refusal cannot be fixed by retrying, and an
         // exit would put the appliance on a black screen restarted for ever.
         if (socket != nullptr && socket->refused_version()) {
+            splash.hide();
             return show_refusal(app, a.opt, QString::fromStdString(error));
         }
         return 1;
@@ -506,7 +524,6 @@ int main(int argc, char** argv) {
     const std::vector<std::string> notices =
         router.prepare(qt_device_chords(qt_scan_codes_are_xkb(QGuiApplication::platformName())));
 
-    register_types();
     ShellModel model(engine, router);
     follow_strip_peaks(session, model);
     a.model = &model;
@@ -638,8 +655,15 @@ int main(int argc, char** argv) {
             model.addNotice(QStringLiteral("Track views were not read: ") + QString::fromStdString(why));
         }
     }
+    // Made once the main window is up (attach_loading); null until then.
+    std::unique_ptr<LoadingModel> loading;
     ShellModel::PluginSinks plugin_sinks;
-    plugin_sinks.catalog = [&inserts, &plugin_manager, &session](const api::PluginCatalog& c) {
+    // The catalog can arrive before the card exists, so its state is kept.
+    uint64_t catalog_generation = 1;
+    plugin_sinks.catalog = [&inserts, &plugin_manager, &session, &loading,
+                            &catalog_generation](const api::PluginCatalog& c) {
+        catalog_generation = c.generation;
+        if (loading) loading->onCatalog(c.generation);
         inserts.onCatalog(c);
         session.setBounceCatalog(c);
         plugin_manager.onCatalog(c);
@@ -647,7 +671,10 @@ int main(int argc, char** argv) {
     plugin_sinks.fault = [&inserts](uint64_t insert, const std::string& text) {
         inserts.onFault(insert, text);
     };
-    plugin_sinks.frame = [&inserts](const EngineFrame& f, bool alive) { inserts.onFrame(f, alive); };
+    plugin_sinks.frame = [&inserts, &loading](const EngineFrame& f, bool alive) {
+        inserts.onFrame(f, alive);
+        if (loading) loading->onFrame(f, alive);
+    };
     plugin_sinks.telemetry = [&inserts](const api::PluginTelemetry& t) { inserts.onTelemetry(t); };
     plugin_sinks.editor = [&inserts](const EngineEvent& e) { inserts.onEditorEvent(e); };
     model.setPluginSinks(std::move(plugin_sinks));
@@ -851,6 +878,7 @@ int main(int argc, char** argv) {
     assistant_ui.expose(view.rootContext());
     sonora::ui::RollDrag roll_drag;
     view.rootContext()->setContextProperty(QStringLiteral("rollDrag"), &roll_drag);
+    splash.say(QStringLiteral("Building the window"), 0.15);
     view.setSource(QUrl(QStringLiteral("qrc:/sonora/qml/Main.qml")));
     if (view.status() == QQuickView::Error) {
         for (const auto& e : view.errors()) {
@@ -1028,6 +1056,8 @@ int main(int argc, char** argv) {
                      },
                      Qt::SingleShotConnection);
     model.start(a.opt.meter_hz > 0 ? a.opt.meter_hz : 60);
+    QObject::connect(&view, &QQuickWindow::frameSwapped, &view, [&splash]() { splash.hide(); },
+                     Qt::SingleShotConnection);
 
     if (a.opt.capture_size.isValid()) {
         const bool keep = a.opt.scene != nullptr && a.opt.scene->software_banner;
@@ -1084,6 +1114,17 @@ int main(int argc, char** argv) {
         if (a.opt.open_file.isEmpty() && a.opt.screenshot.isEmpty()) launch->start_polling(100, 100);
         // A double click on a session from here on opens it in this window.
         instance = std::make_unique<InstanceHost>(view, session, a.opt.engine_socket);
+    }
+
+    if (splash_wanted) {
+        loading = attach_loading(
+            view, {document, session,
+                   [&requested, &launch, open_file = !a.opt.open_file.isEmpty()]() {
+                       if (open_file) return requested && requested->outcome() == LaunchOutcome::Waiting;
+                       return launch && launch->outcome() == LaunchOutcome::Waiting;
+                   },
+                   socket != nullptr});
+        loading->onCatalog(catalog_generation);
     }
 
     RunModes run_modes;

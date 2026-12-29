@@ -12,7 +12,8 @@
 
 namespace sonora::ui {
 
-int open_engine_link(const Options& opt, EngineLink& link, const std::function<int(const QString&)>& refuse) {
+int open_engine_link(const Options& opt, EngineLink& link, const std::function<int(const QString&)>& refuse,
+                     const std::function<void()>& on_waiting) {
     const std::string endpoint = opt.engine_socket.isEmpty()
                                      ? platform::default_control_endpoint()
                                      : opt.engine_socket.toStdString();
@@ -27,6 +28,7 @@ int open_engine_link(const Options& opt, EngineLink& link, const std::function<i
                                             opt.kiosk ? client::kKioskConnectTimeoutMs : 200, s));
         QQuickView wait_view;
         const EngineWaiter::Step got = waiter.run(500, [&]() {
+            if (on_waiting) on_waiting();
             std::fprintf(stderr, "sonora-ui: waiting for the engine at %s\n", endpoint.c_str());
             register_types();   // the page's Theme
             QString why;

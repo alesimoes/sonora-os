@@ -18,3 +18,20 @@ it and keep it below plugin editors. The first frame logs
 `sonora-ui: first frame after N ms` on stderr (journal under the unit).
 
 Not yet done: `sd_notify` READY/WATCHDOG through `common/platform`.
+
+## Loading screen
+
+From process start until the main window draws, `BootSplash`
+(`qml/SplashWindow.qml`) shows the name, version, bar and current step. Then
+`LoadingOverlay.qml` carries on over the application until the session is
+usable, and comes back for an open that takes several frames. Every step is
+read from state (`src/loading_progress.h`): the first Snapshot, the catalog's
+generation 0 while the engine scans, a rate switch, a Load not yet accepted,
+and each active insert's flags in the state block. It leaves on a failed open
+(the held notice stays), when the engine stays dead, or on "Continue without
+waiting". It sits under every dialog and takes no focus. It is off for
+screenshots and `--measure`.
+
+One plug-in host runs a whole strip's chain, so "N of M" moves a chain at a
+time and the name shown is the first one still awaited, not necessarily the
+one being instantiated. Per-plug-in order needs the engine to report it.

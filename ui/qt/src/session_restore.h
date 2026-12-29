@@ -58,6 +58,7 @@ public:
 
     // As SessionLaunch's: Waiting, then Opened, Refused or Abandoned.
     LaunchOutcome attempt();
+    LaunchOutcome outcome() const { return outcome_; }
     void start_polling(int interval_ms, int max_attempts);
 
 private:

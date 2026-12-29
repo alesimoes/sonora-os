@@ -30,7 +30,8 @@ struct EngineLink {
 
 // Fills `link`. Returns -1 to go on, or the process's exit status: the wait
 // ended in a refusal, which `refuse` showed (its return value), or the
-// operator closed its page (1).
-int open_engine_link(const Options& opt, EngineLink& link, const std::function<int(const QString&)>& refuse);
+// operator closed its page (1). `on_waiting` runs before that page is shown.
+int open_engine_link(const Options& opt, EngineLink& link, const std::function<int(const QString&)>& refuse,
+                     const std::function<void()>& on_waiting = {});
 
 }  // namespace sonora::ui

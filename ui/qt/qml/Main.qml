@@ -57,6 +57,7 @@ Rectangle {
     // An untitled session autosaved and never saved (unsaved_offer.h), set by
     // main(); null where not wired.
     property var unsavedOffer: null
+    property var loading: null
     // A session a second launch handed over while this one has unsaved edits.
     function offerSession(file) { openPanel.present(file) }
     // Never null: without the host's model, a bare one (the interface's
@@ -646,6 +647,14 @@ Rectangle {
         toolbar: transport
         bottomEdge: footer.y
         keepClear: root.session.bounceOpen ? bounceLoader : null
+    }
+
+    // --- loading: the launch, and an open that takes long ------------------------
+    // Under the notifications and every dialog (z 8 and up).
+    LoadingOverlay {
+        anchors.fill: parent
+        z: 7
+        loading: root.loading
     }
 
     // --- Open: the start dashboard ----------------------------------------------
