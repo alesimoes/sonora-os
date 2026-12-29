@@ -26,7 +26,7 @@ constexpr double kBrightSeconds = 0.020;  // a switch thrown while playing
 // The cut control's low-pass, open and fully turned.
 constexpr double kCutOpenHz = 14e3, kCutShutHz = 1.8e3;
 
-double pole(double hz, double rate) { return std::exp(-dsp::kTwoPi * hz / rate); }
+double pole(double hz, double rate) noexcept SONORA_RT { return std::exp(-dsp::kTwoPi * hz / rate); }
 
 // A logarithmic pot, 1 at noon.
 double pot(double position) noexcept SONORA_RT {
@@ -222,11 +222,36 @@ double CascadeAmp::tick(Channel& ch, double x, const Drive& d) noexcept SONORA_R
     return ch.coil.tick(coil_, ch.resonance.tick(resonance_, v));
 }
 
+// The second channel takes up where the shared one is. The state alone: the
+// curves' tables are the same from prepare().
+void CascadeAmp::part_channels() noexcept SONORA_RT {
+    const Channel& from = ch_[0];
+    Channel& to = ch_[1];
+    for (std::uint32_t k = 0; k < v_.stages; ++k) {
+        to.stage[k].coupling = from.stage[k].coupling;
+        to.stage[k].miller = from.stage[k].miller;
+        to.stage[k].curve.copy_state(from.stage[k].curve);
+    }
+    to.stack = from.stack;
+    to.iron_low = from.iron_low;
+    to.iron_high = from.iron_high;
+    to.bright = from.bright;
+    to.cut = from.cut;
+    to.snub = from.snub;
+    to.body = from.body;
+    to.scoop = from.scoop;
+    to.presence = from.presence;
+    to.depth = from.depth;
+    to.resonance = from.resonance;
+    to.coil = from.coil;
+    to.power.copy_state(from.power);
+    to.sag_env = from.sag_env;
+}
+
 void CascadeAmp::process(float* const* io, std::uint32_t frames) noexcept SONORA_RT {
     if (frames == 0 || frames > kChunk) return;
     if (mono_ && channels_ == 2 && std::memcmp(io[0], io[1], frames * sizeof(float)) != 0) {
-        // The tables are the same size, so the copy allocates nothing.
-        ch_[1] = ch_[0];
+        part_channels();
         mono_ = false;
     }
     input_.process(io, channels_, frames);

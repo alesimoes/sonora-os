@@ -115,9 +115,35 @@ void latency_is_reported() {
         }
 }
 
+// One channel plays both inputs while they are the same; when they part, the
+// right one must go on from all of the shared one's state.
+void channels_part_without_a_seam() {
+    const std::vector<float> x = noise(4096);
+    std::vector<float> l = x, r = x, alone = x;
+    for (std::size_t i = 2048; i < r.size(); ++i) r[i] = alone[i] = 0.5f * x[i];
+    HeadSpec spec = head(2, true);
+    spec.power.load.nominal_ohms = sonora::dsp::assumed(16);
+    HeadEngine two, one;
+    check(two.prepare(spec, HeadQuality::Eco, 48000.0, 2) && one.prepare(spec, HeadQuality::Eco, 48000.0, 1),
+          "parting: prepare");
+    two.set_knobs(HeadKnobs{}, true);
+    one.set_knobs(HeadKnobs{}, true);
+    two.reset();
+    one.reset();
+    for (std::size_t p = 0; p + HeadEngine::kChunk <= x.size(); p += HeadEngine::kChunk) {
+        float* a[2] = {l.data() + p, r.data() + p};
+        float* b[2] = {alone.data() + p, nullptr};
+        two.process(a, HeadEngine::kChunk);
+        one.process(b, HeadEngine::kChunk);
+    }
+    // The input stage is per channel and was not shared, so this is exact.
+    check(r == alone, "parting: the right channel is what it would be alone");
+}
+
 }  // namespace
 
 int main() {
+    channels_part_without_a_seam();
     switches();
     every_control_is_heard();
     latency_is_reported();

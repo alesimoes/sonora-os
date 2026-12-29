@@ -82,6 +82,11 @@ public:
         x1_ = x;
         F1_ = antiderivative(x);
     }
+    // Takes up where `from`, a curve of the same tables, is.
+    void copy_state(const ValveCurve& from) noexcept SONORA_RT {
+        x1_ = from.x1_;
+        F1_ = from.F1_;
+    }
     // One sample through the anti-aliased curve.
     double process(double x) noexcept SONORA_RT;
 

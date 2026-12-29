@@ -78,6 +78,7 @@ private:
     double tick(Channel& ch, double x, const Drive& d) noexcept SONORA_RT;
     void set_tone(const HeadKnobs& k, bool jump) noexcept SONORA_RT;
     void clear(Channel& ch) noexcept SONORA_RT;
+    void part_channels() noexcept SONORA_RT;
 
     CascadeChannel v_;
     std::uint32_t channels_ = 0, factor_ = 1, latency_ = 0;

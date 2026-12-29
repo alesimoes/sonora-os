@@ -60,10 +60,10 @@
 // make_amp() has the first five parameters only.
 //
 // State version 3 (ADR-0417) appends the heads to "voice" (src/heads):
-// amplifiers solved part by part from a drawing, not from curves. The controls
-// only they have start at "channel". Their switches change parts of the
-// circuit, so they reconfigure as "voice" does, but a head's latency depends
-// on "quality" and the rate alone: a channel change never moves PDC.
+// cascades of gain stages, one voicing a head (amendment 3). The controls
+// only they have start at "channel". Their switches change the cascade, so
+// they reconfigure as "voice" does. "quality" has no effect on a head: its
+// latency depends on the rate alone, so a channel change never moves PDC.
 //
 // A head is a rig: it plays through a cabinet of its own (the parameters from
 // "cab" on; src/heads/head_rig.h), by default the one it is usually met with.

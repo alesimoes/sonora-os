@@ -5,8 +5,8 @@
   "product": "AS Amp",
   "family": "Guitar and amp",
   "title": "AS Amp guitar amplifier",
-  "tagline": "Four amplifiers and nine classic heads, each solved as its own circuit, or a capture: one is built in, or load your own.",
-  "what": "A guitar amplifier in one insert. Voice chooses what plays. Capture runs a NAM-format capture, a WaveNet or an LSTM: the built-in one, a network we trained on our own tube drive stage, or a file you load. It sums a stereo input to one signal and is one snapshot of an amplifier, so it has no tone controls. The other four voices are computed from circuits of our own: gain stages, a passive tone stack whose three controls act on each other as in an amplifier, and a push-pull output stage on a supply that sags. The nine heads (Razor, Brass, Crown head, Anvil, Chime, Bulwark, Forge, Ember, Apex) are each a parts list solved sample by sample: preamp stages, followers, tone stack, inverter, power valves on a sagging supply, output transformer, feedback and the loudspeaker load. Each has its own panel and only the controls its circuit reads. The voices and heads keep stereo apart. A new insert opens on Capture, and a session saved before the voices existed sounds as it did.",
+  "tagline": "Four amplifiers and nine classic heads, each voiced on its own, or a capture: one is built in, or load your own.",
+  "what": "A guitar amplifier in one insert. Voice chooses what plays. Capture runs a NAM-format capture, a WaveNet or an LSTM: the built-in one, a network we trained on our own tube drive stage, or a file you load. It sums a stereo input to one signal and is one snapshot of an amplifier, so it has no tone controls. The other four voices are computed from circuits of our own: gain stages, a passive tone stack whose three controls act on each other as in an amplifier, and a push-pull output stage on a supply that sags. The nine heads (Razor, Brass, Crown head, Anvil, Chime, Bulwark, Forge, Ember, Apex) are each a cascade of gain stages of their own: valve curves with the coupling and plate filters between them, tone stack, push-pull power valves on a sagging supply, output transformer and the loudspeaker's impedance. Each has its own panel and only the controls it reads. The voices and heads keep stereo apart. A new insert opens on Capture, and a session saved before the voices existed sounds as it did.",
   "when": [
     "Guitar and bass DI tracks.",
     "Re-amping.",
@@ -166,7 +166,7 @@
       "label": "Bright",
       "range": "off, on",
       "default": "off",
-      "what": "Lets treble past the Gain knob. On the voices, the most at low Gain and nothing at 10. On a head it is a knob of the circuit, and it moves live.",
+      "what": "Lets treble past the Gain knob. On the voices, the most at low Gain and nothing at 10. On a head it is a switch, and it moves live.",
       "tips": ""
     },
     {
@@ -321,7 +321,7 @@
     },
     {
       "topic": "Heads",
-      "text": "Each head is a parts list (preamp cells cut at the plates, followers, tone stack, inverter, power stage with its loop solved within the sample, output transformer, loudspeaker load). It is solved by nodal analysis, trapezoidal rule and a bounded Newton iteration; every value is marked sourced, doubtful or assumed, and the sourced ones come from published schematics and the literature. The same parts are exported to ngspice as the reference."
+      "text": "Each head is a cascade: per gain stage a high-pass, a triode curve solved from the published valve law and played with first-order antiderivative anti-aliasing, and a low-pass; the tone stack of common/dsp; a push-pull curve on a sagging supply; the output transformer's band; and the speaker's impedance as a bell and a shelf. It runs at 4x oversampling (2x from 88.2 kHz up) in either quality: the Quality control has no effect on the heads. No feedback loop is solved and no part list is played; the voicing values are our own, not measurements or a circuit of a unit."
     },
     {
       "topic": "Razor",
@@ -361,7 +361,7 @@
     },
     {
       "topic": "Latency",
-      "text": "The resampler pair group delay when the capture rate differs from the session; otherwise 0. The built-in capture is 48 kHz; if it is refused the amp passes the input and reports the same latency. The other voices and the heads report their oversampler and stage delay, a fixed number of samples per voice or head and rate."
+      "text": "The resampler pair group delay when the capture rate differs from the session; otherwise 0. The built-in capture is 48 kHz; if it is refused the amp passes the input and reports the same latency. The other voices and the heads report their oversampler and stage delay, a fixed number of samples per voice and rate, and for the heads per rate alone."
     },
     {
       "topic": "Loading",
@@ -385,9 +385,9 @@
     },
     {
       "topic": "Not modelled",
-      "text": "The bias shift of a coupling capacitor charging on grid current (blocking distortion), noise and hum, microphonics. On the heads, the values marked assumed (supply voltages, transformers, some routing) are our estimates, not measurements of a unit."
+      "text": "The bias shift of a coupling capacitor charging on grid current (blocking distortion), noise and hum, microphonics. On the heads, every voicing value is our own choice, not a measurement of a unit."
     }
   ],
   "circuit": "circuits/amp.svg",
-  "circuit_caption": "Capture: a neural network between an input gain and an output stage. The other voices replace the network with their own circuit; the heads are parts lists of their own."
+  "circuit_caption": "Capture: a neural network between an input gain and an output stage. The other voices replace the network with their own circuit; the heads are cascades of gain stages of their own."
 }
