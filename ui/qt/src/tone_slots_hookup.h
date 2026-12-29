@@ -3,7 +3,8 @@
 // Connects the tone library picker of the amp and cabinet panels and the
 // missing-model dialog (docs/user/tone-library.md) to the engine link, the
 // session and the insert panel, and publishes them to QML as the context
-// properties "toneSlotPicker" and "missingModels". main.cpp calls this once.
+// properties "toneSlotPicker", "toneCabPicker" (the amp's cabinet response)
+// and "missingModels". main.cpp calls this once.
 //
 // plugin.file.get and plugin.file.set have one reply hook each, shared by
 // everything that sends them: the trim panel is asked first, then the picker,
@@ -30,6 +31,7 @@ class ShellModel;
 
 struct ToneSlots {
     std::unique_ptr<ToneSlotPickerController> picker;
+    std::unique_ptr<ToneSlotPickerController> cab_picker;
     std::unique_ptr<MissingModelsController> missing;
 };
 

@@ -145,26 +145,6 @@ public:
     }
 
 protected:
-    // The response of a cab with nothing loaded: the built-in one, or a unit
-    // impulse at the session rate (resampling one would change its gain).
-    LoadResult clear_ir() {
-        std::lock_guard<std::mutex> lock(load_mutex_);
-        if (!prepared_ || computed_) {
-            source_.clear();
-            return LoadResult::Ok;
-        }
-        const float one = 1.0f;
-        const LoadResult r = builtin_ir_.empty() ? load_locked(&one, 1, sample_rate())
-                                                 : load_locked(builtin_ir_.data(), builtin_ir_.size(), kBuiltinRate,
-                                                               builtin_gain());
-        // Not kept as the source. The unit impulse: a later prepare() at
-        // another rate would resample it, and a resampled impulse is not a
-        // unit one. The built-in response: an empty source is what says it
-        // is the one held, and prepare() builds it again.
-        if (r == LoadResult::Ok || r == LoadResult::Truncated) source_.clear();
-        return r;
-    }
-
     // The resampler keeps a response's sample values, so with fewer samples a
     // second the convolution sums to less: 6 dB less at 48 kHz than at the
     // built-in response's 96. Its level is the model's (0 dB at 1 kHz) at
@@ -192,6 +172,26 @@ protected:
         source_rate_ = ir_rate;
         pending_.store(k, std::memory_order_release);
         return cut ? LoadResult::Truncated : LoadResult::Ok;
+    }
+
+    // The response of a cab with nothing loaded: the built-in one, or a unit
+    // impulse at the session rate (resampling one would change its gain).
+    LoadResult clear_ir() override {
+        std::lock_guard<std::mutex> lock(load_mutex_);
+        if (!prepared_ || computed_) {
+            source_.clear();
+            return LoadResult::Ok;
+        }
+        const float one = 1.0f;
+        const LoadResult r = builtin_ir_.empty() ? load_locked(&one, 1, sample_rate())
+                                                 : load_locked(builtin_ir_.data(), builtin_ir_.size(), kBuiltinRate,
+                                                               builtin_gain());
+        // Not kept as the source. The unit impulse: a later prepare() at
+        // another rate would resample it, and a resampled impulse is not a
+        // unit one. The built-in response: an empty source is what says it
+        // is the one held, and prepare() builds it again.
+        if (r == LoadResult::Ok || r == LoadResult::Truncated) source_.clear();
+        return r;
     }
 
 protected:

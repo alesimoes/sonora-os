@@ -90,8 +90,7 @@ struct Rig {
         cat.plugins = api::testing::fake_catalog();
         cat.plugins.push_back(native("eq", {"bell1_freq", "bell1_gain", "bell2_freq", "bell2_gain"}));
         if (with_saturator) cat.plugins.push_back(native("saturator", {"drive", "shape", "mode", "focus", "tone"}));
-        cat.plugins.push_back(native("amp", {"input"}));
-        cat.plugins.push_back(native("cab", {}));
+        cat.plugins.push_back(native("amp", {"input", "head_on", "cab_box"}));
         inserts.set_catalog(cat);
         auto out = outcome;
         c = std::make_unique<ToneMatchController>(

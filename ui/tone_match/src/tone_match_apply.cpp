@@ -47,7 +47,8 @@ bool build_apply_plan(const analyze::ChainProposal& chain, PluginResolver& resol
         if (!s.capture_id.empty())
             plan.notes.push_back("Choose the capture '" + s.capture_id + "' in the Amp insert: Apply does not load it.");
         if (!s.ir_id.empty())
-            plan.notes.push_back("Choose the IR '" + s.ir_id + "' in the Cab insert: Apply does not load it.");
+            plan.notes.push_back("Choose the IR '" + s.ir_id + "' in the " + (s.plugin_id == "cab" ? "Cab" : "Amp") +
+                                 " insert: Apply does not load it.");
     }
     out = std::move(plan);
     return true;

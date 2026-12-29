@@ -10,21 +10,62 @@
   "when": [
     "Guitar and bass DI tracks.",
     "Re-amping.",
-    "Before the AS Cab with the voices up to Molten and with a capture: without a speaker any amplifier is harsh. A head brings its own cabinet."
+    "A second AS Amp with Head off after the voices up to Molten and after a capture: without a speaker any amplifier is harsh. A head brings its own cabinet."
   ],
   "how_to": [
     "Choose a Voice. Glass is clean, Tweed breaks up at noon, Crown is crunch, Molten is saturated from the bottom of the knob. The nine heads follow them in the list: Razor, Brass, Crown head, Anvil, Chime, Bulwark, Forge, Ember, Apex.",
     "Set Gain for the distortion, then Bass, Middle and Treble, then Presence and Depth. A head shows only the controls it has; the others keep their values.",
     "On a head with more than one channel, pick the Channel, then set that channel's Gain, Bass, Middle, Treble, Presence and Master. The channel numbers are the Gain 2 and Gain 3 knobs.",
     "Master drives the output stage: down for a cleaner feel, up for more compression.",
-    "A head is a whole rig: amplifier, cabinet and microphone in this insert. With Cabinet on, do not put an AS Cab after it: that is two cabinets, one through the other. Choose Shape, Speaker, Microphone, Position and Distance here, or leave them at matched. To use the AS Cab instead (your own response, another cabinet), turn Cabinet off; Shape and Speaker still load the power stage.",
-    "The older voices and a capture have no cabinet: add the AS Cab after them.",
-    "For a guitar already recorded with its distortion, turn Head off: only the cabinet, the microphone, its position and its distance work on it. Choose them with Shape, Speaker, Microphone, Position and Distance.",
+    "A head is a whole rig: amplifier, cabinet and microphone in this insert. With Cabinet on, do not put another cabinet after it: that is two cabinets, one through the other. Choose Shape, Speaker, Microphone, Position and Distance here, or leave them at matched. Response puts your own response or one of the older cabinets there instead; Shape and Speaker still load the power stage.",
+    "The older voices and a capture have no cabinet: add a second AS Amp after them with Head off.",
+    "For a guitar already recorded with its distortion, or as the cabinet after another amp, turn Head off: only the cabinet works on it. Response chooses which: shape (the cabinets above), own (a .wav impulse response loaded into the response slot or picked under CABINET RESPONSE, else the built-in one), or one of the older open 1x12, 2x12, 4x10, 4x12 vintage, 4x12 modern and 8x10 bass. The older six take Microphone (not condenser) and Position (to cone).",
+    "Cab low cut and Cab high cut filter the cabinet only; at 20 Hz and 20 kHz they are out of circuit. Trim response and Normalise response condition your own response.",
     "What matched is: Razor and Crown head with the 4x12 slant, Brass with the 4x12 straight, Anvil with the 4x12 oversize, Chime with the 2x12 combo, Bulwark and Apex with the 4x12 straight, Forge with the 4x12 slant, Ember with the 2x12 closed.",
     "For a clean sound start at Glass, Gain 3, Bass 4, Middle 5, Treble 6; for palm mutes at Molten, Gain 6, Tight 90 Hz, Gate -55 dB.",
     "For a capture set Voice to Capture and load a .nam file into the model slot. Built-in in the picker goes back. A file loaded while another voice plays is kept until then."
   ],
   "controls": [
+    {
+      "key": "cab_box",
+      "label": "Response",
+      "range": "shape, own, 1x12 open, 2x12 open, 4x10 open, 4x12 vintage, 4x12 modern, 8x10 bass",
+      "default": "shape",
+      "what": "Which response plays where the cabinet does: the Shape cabinet, your own impulse response (or the built-in one), or one of the six older cabinets.",
+      "tips": "A change restarts the plug-in for a moment."
+    },
+    {
+      "key": "cab_low_cut",
+      "label": "Cab low cut",
+      "range": "20 to 500 Hz",
+      "default": "20 Hz",
+      "what": "Low cut on the cabinet's sound. At 20 Hz it is out of circuit.",
+      "tips": ""
+    },
+    {
+      "key": "cab_high_cut",
+      "label": "Cab high cut",
+      "range": "2000 to 20000 Hz",
+      "default": "20000 Hz",
+      "what": "High cut on the cabinet's sound. At 20 kHz it is out of circuit.",
+      "tips": ""
+    },
+    {
+      "key": "cab_trim",
+      "label": "Trim response",
+      "range": "off, on",
+      "default": "off",
+      "what": "Drops the near-silence at the start and end of your own response.",
+      "tips": ""
+    },
+    {
+      "key": "cab_normalise",
+      "label": "Normalise response",
+      "range": "off, on",
+      "default": "off",
+      "what": "Scales your own response to unit energy, so responses are compared at a like level.",
+      "tips": ""
+    },
     {
       "key": "voice",
       "label": "Voice",

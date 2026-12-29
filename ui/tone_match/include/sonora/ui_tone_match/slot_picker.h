@@ -54,8 +54,10 @@ struct PickerView {
 
 // Whether a plug-in with this LV2 URI or display name is Sonora's amp or
 // cabinet, and which library kind and slot its picker fills. Tone Match and
-// Tonal Trim have file slots too, filled by their own windows.
-bool picker_target(const std::string& plugin_id, ampcab::LibraryKind& kind, std::string& slot_id);
+// Tonal Trim have file slots too, filled by their own windows. The amp has a
+// second picker, `response`: its cabinet's "ir" slot; nothing else does.
+bool picker_target(const std::string& plugin_id, ampcab::LibraryKind& kind, std::string& slot_id,
+                   bool response = false);
 
 // The sha256 a slot path names: the "<sha256>/" folder of a session's
 // Plugin Files, or the library's "<sha256>.<ext>". Empty when it names none.
@@ -64,6 +66,6 @@ std::string sha_of_slot_path(const std::string& path);
 // `file_slots`: what plugin.file.get answered for the insert. (Not `slots`: a
 // Qt translation unit that includes this header defines that word away.)
 PickerView build_picker(const SharedShelf& shelf, const std::string& plugin_id,
-                        const std::vector<PickerSlot>& file_slots, const std::string& query);
+                        const std::vector<PickerSlot>& file_slots, const std::string& query, bool response = false);
 
 }  // namespace sonora::ui_tone_match

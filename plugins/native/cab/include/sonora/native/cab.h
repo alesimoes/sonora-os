@@ -125,6 +125,10 @@ public:
     // Turns the file slot on. Before the cab is shared with another thread.
     virtual void set_ir_reader(IrReader reader) = 0;
 
+    // Back to the response a cabinet with nothing loaded plays. Ok, or Busy
+    // as load_ir(). Control threads.
+    virtual LoadResult clear_ir() = 0;
+
     // True while the built-in response is the one held (nothing loaded into a
     // cabinet made with it). Control threads.
     virtual bool builtin() const = 0;

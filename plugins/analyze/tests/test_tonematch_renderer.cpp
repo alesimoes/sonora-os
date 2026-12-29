@@ -128,6 +128,14 @@ void test_refusals() {
     ProposalStep cab = step("cab", {});
     cab.ir_id = "missing";
     check(!r.render(chain_of({cab}), in, out, err) && err.find("missing") != std::string::npos, "an IR with no file is named");
+    ProposalStep head_off = step("amp", {{"head_on", 0.0}, {"cab_box", 1.0}});
+    head_off.ir_id = "missing";
+    check(!r.render(chain_of({head_off}), in, out, err) && err.find("missing") != std::string::npos,
+          "a head-off amp's IR with no file is named");
+    // The cabinet step is AS Amp: head off, its built-in response filters.
+    check(r.render(chain_of({step("amp", {{"head_on", 0.0}, {"cab_box", 1.0}})}), in, out, err) &&
+              out.samples != in.samples,
+          "the head-off amp renders its cabinet: " + err);
     ProposalStep amp = step("amp", {});
     amp.capture_id = "missing";
     check(!r.render(chain_of({amp}), in, out, err) && err.find("missing") != std::string::npos, "a capture with no file is named");

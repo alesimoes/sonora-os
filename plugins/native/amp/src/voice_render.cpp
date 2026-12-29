@@ -21,6 +21,7 @@ static_assert(HeadEngine::kChunk == VoiceEngine::kChunk && HeadEngine::kMaxChann
 
 bool AmpImpl::start_voice(std::uint32_t& latency) {
     voice_active_ = head_active_ = cab_active_ = false;
+    box_.reset();
     // An earlier start's refusal is over, whatever plays now.
     if (!voice_notice_.empty() && notice_ == voice_notice_) notice_.clear();
     voice_notice_.clear();
@@ -74,10 +75,7 @@ const char* AmpImpl::start_head(std::uint32_t voice) {
         return head_.error();
     // "cab" off takes the response out, never the load.
     if (!on(kCab)) return nullptr;
-    if (!cab_.prepare(cab_setup(r, choice(kCabPosition), value(kCabDistance), on(kCabMicOn)), sample_rate(), channels()))
-        return cab_.error();
-    cab_active_ = true;
-    return nullptr;
+    return start_cabinet(r);
 }
 
 HeadKnobs AmpImpl::head_knobs_after(std::uint32_t frames) noexcept {
@@ -149,7 +147,7 @@ void AmpImpl::render_voice(const float* const* in, float* const* out, std::uint3
             }
         }
         if (!plain) mix_head_off(io, rest, n);
-        else if (head_active_ && cab_active_) cab_.process(io, n);
+        else if (head_active_ && cab_active_) play_cabinet(io, n);
         for (std::uint32_t i = 0; i < n; ++i) {
             const double og = dsp::db_to_gain(smoother(kOutput).next());
             const double mx = smoother(kMix).next() * 0.01;

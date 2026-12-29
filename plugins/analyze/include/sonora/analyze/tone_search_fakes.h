@@ -123,12 +123,12 @@ public:
 };
 
 // The chain to start from when no capture is installed (ADR-0309 §3):
-// pre-EQ, saturator, cab, post-EQ, all at their defaults but drive.
+// pre-EQ, saturator, cabinet (AS Amp, head off), post-EQ, all at their defaults but drive.
 inline ChainProposal saturator_only_seed(double drive_db = 12.0) {
     ChainProposal p;
     p.steps.push_back({StepTarget::Track, "", "eq", {}, "", "", {}});
     p.steps.push_back({StepTarget::Track, "", "saturator", {{"drive", drive_db}}, "", "", {}});
-    p.steps.push_back({StepTarget::Track, "", "cab", {}, "", "", {}});
+    p.steps.push_back({StepTarget::Track, "", "amp", {{"head_on", 0.0}}, "", "", {}});
     p.steps.push_back({StepTarget::Track, "", "eq", {}, "", "", {}});
     return p;
 }

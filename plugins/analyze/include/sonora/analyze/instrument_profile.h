@@ -93,7 +93,8 @@ inline InstrumentProfile guitar_profile() {
     p.families = {"spectrum", "timbre", "harmonics", "dynamics", "fizz"};
     p.tolerances = guitar_tolerances();
     p.weights = {{"spectrum", 1.0}, {"timbre", 1.0}, {"harmonics", 1.5}, {"dynamics", 1.0}, {"fizz", 0.5}};
-    p.chain_template = {"eq", "saturator", "amp", "cab", "eq"};
+    // The second amp is the cabinet: head off (chain_proposal.h, cabinet_step).
+    p.chain_template = {"eq", "saturator", "amp", "amp", "eq"};
     p.params = {
         {"saturator", "drive", 0.0, 36.0, false, 0},  {"saturator", "shape", 0.0, 2.0, false, 3},
         {"saturator", "mode", 0.0, 1.0, false, 2},    {"saturator", "focus", 500.0, 8000.0, true, 0},

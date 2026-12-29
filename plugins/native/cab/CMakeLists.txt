@@ -2,9 +2,12 @@
 # common/dsp's zero-latency partitioned convolver, loaded off the audio
 # thread. The response is a file slot of the plugin state (cab.h).
 add_library(sonora_native_cab STATIC src/cab.cpp src/cab_builtin.cpp src/cab_voices.cpp src/cab_cuts.cpp
-            src/cab_response.cpp)
+            src/cab_response.cpp src/cab_curve.cpp)
 target_include_directories(sonora_native_cab PUBLIC include)
 target_link_libraries(sonora_native_cab PUBLIC sonora_native_sdk PRIVATE sonora_dsp sonora_native_cab_model)
+
+# AS Amp plays it too (its own and older responses), in shared objects.
+set_property(TARGET sonora_native_cab PROPERTY POSITION_INDEPENDENT_CODE ON)
 
 # The cabinets made of parts (ADR-0417), one file a part: AS Cab's shapes, and
 # the cabinet and the load of AS Amp's heads. A library of its own so the amp
@@ -54,6 +57,8 @@ add_test(NAME native_cab_load COMMAND test_native_cab_load)
 # Linux's until the Windows job has run them (unverified under MSVC).
 if(TARGET sonora_audiofile AND SONORA_PLATFORM STREQUAL "linux")
   add_library(sonora_native_cab_file STATIC src/cab_file.cpp)
+  # AS Amp's bundles link it too.
+  set_property(TARGET sonora_native_cab_file PROPERTY POSITION_INDEPENDENT_CODE ON)
   target_link_libraries(sonora_native_cab_file PUBLIC sonora_native_cab PRIVATE sonora_audiofile)
   add_executable(test_native_cab_file tests/test_cab_file.cpp)
   target_link_libraries(test_native_cab_file PRIVATE sonora_native_cab_file sonora_dsp_measure)

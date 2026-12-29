@@ -73,6 +73,14 @@
 // out. The other
 // voices and the capture have no cabinet and ignore all seven.
 //
+// "cab_box" puts another response where the cabinet plays: with a head ("cab"
+// on) or with "head_on" off. Own is AS Cab's: the "ir" file slot (a .wav) or
+// the built-in response, with "cab_trim" and "cab_normalise"; the older six
+// are its computed cabinets, with "cab_mic" and "cab_position". Shape and
+// speaker still load a head's power stage. "cab_low_cut" and "cab_high_cut"
+// filter whichever cabinet plays and are out of circuit at their end stops.
+// Their defaults are the shape and no cuts, as every older state.
+//
 // "head_on" off takes the amplifier out, whatever the voice: gate, preamp,
 // tone stack, output stage or capture. The input, after "input", goes through
 // the cabinet and its microphone alone, for a guitar recorded with its
@@ -87,6 +95,7 @@
 #include <memory>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "sonora/native/amp_model.h"
 #include "sonora/native/amp_timing_clock.h"
@@ -153,6 +162,15 @@ enum : std::uint32_t {
     // Off: the cabinet is heard with no microphone's colour (cab_model.h).
     // With "cab" off there is neither, whatever this says.
     kCabMicOn,
+    // AS Cab's part that the heads' cabinet lacked (ADR-0392), appended.
+    // "cab_box": which response plays where the cabinet does (kBoxShape: the
+    // shape above; kBoxOwn: the loaded or built-in one; then the older six,
+    // in AS Cab's order).
+    kCabBox,
+    kCabLowCut,
+    kCabHighCut,
+    kCabTrim,
+    kCabNormalise,
     kParamCount,
 };
 // The choices of kVoice, in order. From Razor on they are heads: amplifiers
@@ -162,6 +180,8 @@ enum class Voice : std::uint32_t {
     Capture = 0, Glass, Tweed, Crown, Molten,
     Razor, Brass, CrownHead, Anvil, Chime, Bulwark, Forge, Ember, Apex,
 };
+// The choices of kCabBox; above kBoxOwn, AS Cab's "cabinet" plus kBoxOwn.
+constexpr std::uint32_t kBoxShape = 0, kBoxOwn = 1;
 constexpr double kFadeMs = 4.0;
 // The level a capture with metadata.loudness is trimmed to: about where a
 // DI'd guitar through a clean channel sits, so switching captures keeps
@@ -265,6 +285,15 @@ public:
     virtual std::string notice() const = 0;
     virtual amp::Status status() const = 0;
 
+    // The cabinet's own response ("cab_box" at own): mono at `ir_rate` Hz,
+    // kept across prepare(). While it plays the hand-over is AS Cab's (Busy:
+    // retry). Control threads.
+    virtual LoadResult load_ir(const float* ir, std::size_t frames, double ir_rate) = 0;
+    // Reads a response file (cab_file.h, read_cab_ir_wav). Turns the "ir"
+    // file slot on; before the amp is shared with another thread.
+    using IrReader = bool (*)(const std::string& path, std::vector<float>& mono, double& rate, std::string& error);
+    virtual void set_ir_reader(IrReader reader) = 0;
+
     // The budget a capture is held to. Before the amp is shared with
     // another thread. Class E unless a test says otherwise.
     virtual void set_budget(amp::Budget budget) = 0;
@@ -280,5 +309,8 @@ std::unique_ptr<Amp> make_amp();
 // The amp of the LV2 and VST3 bundles: the built-in capture plays until the
 // "model" slot names a file (see the top of this header).
 std::unique_ptr<Amp> make_amp_plugin();
+// make_amp_plugin() with its "ir" file slot on: the factory of the bundles,
+// in sonora_native_amp_file (ir_file.cpp) as it needs the WAV reader.
+std::unique_ptr<Amp> make_amp_bundle();
 
 }  // namespace sonora::native

@@ -32,7 +32,7 @@ SearchRequest fixture() {
     req.seed.steps.push_back({StepTarget::Track, "", "eq", {}, "", "", {}});
     req.seed.steps.push_back(
         {StepTarget::Track, "", "saturator", {{"drive", 8.0}, {"shape", 0.0}, {"focus", 3000.0}}, "", "", {}});
-    req.seed.steps.push_back({StepTarget::Track, "", "cab", {}, "", "", {}});
+    req.seed.steps.push_back({StepTarget::Track, "", "amp", {{"head_on", 0.0}}, "", "", {}});
     req.budget = kSearchBudgetQuick;
     for (int i = 0; i < 4800; ++i)
         req.di.samples.push_back(float(0.5 * std::exp(-double(i % 1200) / 150.0) * std::sin(0.05 * i)));

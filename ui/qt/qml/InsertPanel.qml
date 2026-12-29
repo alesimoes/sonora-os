@@ -677,6 +677,18 @@ Item {
                             ctl: libraryHost.pickerCtl
                         }
                     }
+                    // The amp's second list: its cabinet's response.
+                    Loader {
+                        id: cabLibraryHost
+                        objectName: "insertCabLibraryHost"
+                        readonly property var pickerCtl: typeof toneCabPicker !== "undefined" ? toneCabPicker : null
+                        active: pickerCtl !== null && pickerCtl.view.visible === true
+                        visible: active
+                        sourceComponent: InsertLibraryPicker {
+                            width: params.width
+                            ctl: cabLibraryHost.pickerCtl
+                        }
+                    }
                     SButton {
                         objectName: "insertAdvanced"
                         visible: panelRoot.simple

@@ -24,8 +24,8 @@ std::vector<tm::PickerSlot> slots_of(const api::InsertInfo* info) {
 
 }  // namespace
 
-ToneSlotPickerController::ToneSlotPickerController(Panel panel, QObject* parent)
-    : QObject(parent), panel_(std::move(panel)) {
+ToneSlotPickerController::ToneSlotPickerController(Panel panel, bool response, QObject* parent)
+    : QObject(parent), panel_(std::move(panel)), response_(response) {
     view_["visible"] = false;
 }
 
@@ -61,10 +61,10 @@ void ToneSlotPickerController::refresh() {
     std::string plugin;
     ampcab::LibraryKind kind = ampcab::LibraryKind::Nam;
     std::string slot_id;
-    if (files_ && panel_ && panel_(insert, plugin) && tm::picker_target(plugin, kind, slot_id)) {
+    if (files_ && panel_ && panel_(insert, plugin) && tm::picker_target(plugin, kind, slot_id, response_)) {
         files_->request(insert);
         const tm::PickerView v =
-            tm::build_picker(shelf_, plugin, slots_of(files_->info(insert)), query_.trimmed().toStdString());
+            tm::build_picker(shelf_, plugin, slots_of(files_->info(insert)), query_.trimmed().toStdString(), response_);
         view["visible"] = v.visible;
         view["slotId"] = q(v.slot_id);
         view["title"] = q(v.title);
@@ -94,7 +94,7 @@ void ToneSlotPickerController::choose(const QString& sha256) {
     uint64_t insert = 0;
     std::string plugin, path, name, why, slot_id;
     ampcab::LibraryKind kind = ampcab::LibraryKind::Nam;
-    if (!files_ || !panel_ || !panel_(insert, plugin) || !tm::picker_target(plugin, kind, slot_id)) return;
+    if (!files_ || !panel_ || !panel_(insert, plugin) || !tm::picker_target(plugin, kind, slot_id, response_)) return;
     if (!shelf_.file_of(sha256.toStdString(), path, name, why)) {
         hold("Not loaded: " + why);
         return;
@@ -107,7 +107,7 @@ void ToneSlotPickerController::clear() {
     uint64_t insert = 0;
     std::string plugin, slot_id;
     ampcab::LibraryKind kind = ampcab::LibraryKind::Nam;
-    if (!files_ || !panel_ || !panel_(insert, plugin) || !tm::picker_target(plugin, kind, slot_id)) return;
+    if (!files_ || !panel_ || !panel_(insert, plugin) || !tm::picker_target(plugin, kind, slot_id, response_)) return;
     files_->choose(insert, slot_id, std::string());
     refresh();
 }

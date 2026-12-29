@@ -18,6 +18,7 @@ namespace sonora::native::amp {
 namespace {
 
 const FileSlotInfo kModelSlot = {"model", "Amp capture", "nam"};
+const FileSlotInfo kIrSlot = {"ir", "Impulse response", "wav"};
 
 // As the cabinet: a load that meets the previous one still being taken over
 // waits for the audio thread's next block, 40 x 5 ms, then gives up.
@@ -48,7 +49,7 @@ double trim_db_of(const CaptureSource& src) {
 
 }  // namespace
 
-const FileSlotInfo& AmpImpl::slot(std::uint32_t) const noexcept { return kModelSlot; }
+const FileSlotInfo& AmpImpl::slot(std::uint32_t index) const noexcept { return index == 1 ? kIrSlot : kModelSlot; }
 
 bool AmpImpl::build_slot(const CaptureSource& src, double session_rate, std::uint32_t max_frames, Slot& slot,
                          Status& status, std::string& message) {
@@ -215,11 +216,12 @@ Status AmpImpl::status() const {
 }
 
 bool AmpImpl::load(std::uint32_t index, const std::string& path, std::string& error) {
-    if (index != 0) {
+    if (index >= slot_count()) {
         error = "no such file slot";
         return false;
     }
     std::lock_guard<std::mutex> lock(file_mutex_);
+    if (index == 1) return load_ir_file(path, error);
     if (path.empty() && path_.empty()) return true;
     ampcab::NamModel model;
     if (!path.empty() && !ampcab::read_nam_file(path, &model, &error)) return false;
@@ -242,9 +244,9 @@ bool AmpImpl::load(std::uint32_t index, const std::string& path, std::string& er
     return true;
 }
 
-std::string AmpImpl::path(std::uint32_t) const {
+std::string AmpImpl::path(std::uint32_t index) const {
     std::lock_guard<std::mutex> lock(file_mutex_);
-    return path_;
+    return index == 1 ? ir_path_ : path_;
 }
 
 std::uint32_t AmpImpl::default_latency() const {

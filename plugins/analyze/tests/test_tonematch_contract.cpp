@@ -65,6 +65,7 @@ bool same(const FeatureSet& a, const FeatureSet& b) {
 ChainProposal sample_proposal() {
     ChainProposal p = saturator_only_seed(12.5);
     p.steps[1].params.push_back({"shape", 1.0});
+    p.steps[2].params.push_back({"cab_box", 1.0});
     p.steps[2].ir_id = "closed-back-2x12";
     p.residuals.push_back({"spectrum", "fine_db", 1.25, 1.5, Verdict::Green, ""});
     p.residuals.push_back({"harmonics", "levels_db", 7.0, 3.0, Verdict::Red, "residual beyond reach of the chain"});

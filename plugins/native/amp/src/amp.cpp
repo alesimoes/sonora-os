@@ -32,6 +32,8 @@ const char* const kCabShapes[] = {"matched", "4x12 slant", "4x12 straight", "4x1
 const char* const kCabSpeakers[] = {"matched", "broad 75", "warm 25", "forward 60", "tight 20", "bell 15", "solid 100"};
 const char* const kCabMics[] = {"matched", "dynamic", "ribbon", "large dynamic", "condenser"};
 const char* const kCabPositions[] = {"cap", "cap edge", "cone", "mid cone", "surround"};
+const char* const kCabBoxes[] = {"shape", "own", "1x12 open", "2x12 open", "4x10 open", "4x12 vintage", "4x12 modern",
+                                 "8x10 bass"};
 static_assert(sizeof kCabShapes / sizeof kCabShapes[0] == cabinets::kShapeCount + 1 &&
                   sizeof kCabSpeakers / sizeof kCabSpeakers[0] == cabinets::kSpeakerCount + 1 &&
                   sizeof kCabMics / sizeof kCabMics[0] == cabinets::kMicCount + 1 &&
@@ -106,6 +108,13 @@ const ParamInfo kParams[kParamCount] = {
     // a gap, and head_switch.h crossfades.
     {"head_on", "Head", Unit::Toggle, Taper::Stepped, 0.0f, 1.0f, 1.0f, 0.0f, true, false, false, "%.0f", kOffOn, 2},
     {"cab_mic_on", "Mic on", Unit::Toggle, Taper::Stepped, 0.0f, 1.0f, 1.0f, 0.0f, false, true, false, "%.0f", kOffOn, 2},
+    // AS Cab's own response, older cabinets, cuts and conditioning. Each
+    // default is what an older state played.
+    {"cab_box", "Response", Unit::Choice, Taper::Stepped, 0.0f, 7.0f, 0.0f, 0.0f, false, true, false, "%.0f", kCabBoxes, 8},
+    {"cab_low_cut", "Cab low cut", Unit::Hertz, Taper::Log, 20.0f, 500.0f, 20.0f, 50.0f, true, false, false, "%.0f Hz", nullptr, 0},
+    {"cab_high_cut", "Cab high cut", Unit::Hertz, Taper::Log, 2000.0f, 20000.0f, 20000.0f, 50.0f, true, false, false, "%.0f Hz", nullptr, 0},
+    {"cab_trim", "Trim response", Unit::Toggle, Taper::Stepped, 0.0f, 1.0f, 0.0f, 0.0f, false, true, false, "%.0f", kOffOn, 2},
+    {"cab_normalise", "Normalise response", Unit::Toggle, Taper::Stepped, 0.0f, 1.0f, 0.0f, 0.0f, false, true, false, "%.0f", kOffOn, 2},
 };
 #undef AMP_DIVISION
 
@@ -169,7 +178,7 @@ void AmpImpl::on_reset() noexcept {
         if (head_active_) head_.reset();
         else engine_.reset();
     }
-    if (cab_active_) cab_.reset();
+    if (cab_active_) reset_cabinet();
     switch_.settle();
     std::fill(dry_.begin(), dry_.end(), 0.0f);
     dry_pos_ = 0;

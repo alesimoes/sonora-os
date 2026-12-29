@@ -13,12 +13,14 @@
 #include <utility>
 #include <vector>
 
+#include "cab_cuts.h"
 #include "cab_stage.h"
 #include "chain.h"
 #include "head_switch.h"
 #include "heads/head_engine.h"
 #include "sonora/ampcab/nam_file.h"
 #include "sonora/native/amp.h"
+#include "sonora/native/cab.h"
 #include "sonora/native/files.h"
 #include "sonora/native/response.h"
 #include "voice_engine.h"
@@ -48,13 +50,17 @@ public:
     Status status() const override;
     void set_budget(Budget budget) override { budget_ = budget; }
     void set_timing_clock(std::shared_ptr<TimingClock> clock) override { clock_ = std::move(clock); }
+    // cabinet.cpp.
+    LoadResult load_ir(const float* ir, std::size_t frames, double ir_rate) override;
+    void set_ir_reader(IrReader reader) override { ir_reader_ = reader; }
 
     FileSlots* files() noexcept override { return this; }
     const FileSlots* files() const noexcept override { return this; }
-    std::uint32_t slot_count() const noexcept override { return 1; }
-    const FileSlotInfo& slot(std::uint32_t) const noexcept override;
+    // "model", and "ir" once a reader is set.
+    std::uint32_t slot_count() const noexcept override { return has_voices_ && ir_reader_ != nullptr ? 2 : 1; }
+    const FileSlotInfo& slot(std::uint32_t index) const noexcept override;
     bool load(std::uint32_t index, const std::string& path, std::string& error) override;
-    std::string path(std::uint32_t) const override;
+    std::string path(std::uint32_t index) const override;
 
     // Only the plugin's amp has heads, so only it has a cabinet to draw.
     const UiHints* ui_hints() const noexcept override { return has_voices_ ? rig_ui_hints() : nullptr; }
@@ -101,6 +107,16 @@ private:
     double phase_gain(std::uint32_t i) const noexcept;
     void advance_phase(std::uint32_t frames) noexcept;
 
+    // cabinet.cpp: the one cabinet, for a head and for "head_on" off. Ready
+    // (cab_active_) or the reason; prepare()'s, load_mutex_ held.
+    const char* start_cabinet(const cabinets::Rig& r);
+    // Audio thread.
+    void play_cabinet(float* const* io, std::uint32_t frames) noexcept;
+    void reset_cabinet() noexcept;
+    void move_cut(std::uint32_t index, bool jump) noexcept;
+    bool load_ir_file(const std::string& path, std::string& error);  // file_mutex_ held
+    LoadResult clear_ir();
+
     Budget budget_;
     std::shared_ptr<TimingClock> clock_ = system_timing_clock();
 
@@ -143,6 +159,15 @@ private:
     // cab_ is ready: behind head_, and for every voice when the head is off.
     bool cab_active_ = false;
     cab::CabStage cab_;
+    cab::CabCuts cuts_;  // behind cab_; box_ has its own
+    // With "cab_box" off the shape, AS Cab itself plays in cab_'s place, so
+    // the two agree to the sample. Made by prepare(), else null.
+    std::unique_ptr<Cab> box_;
+    bool low_moved_ = false, high_moved_ = false;  // to send box_; audio thread
+    std::vector<float> ir_;                        // the own response; load_mutex_
+    double ir_rate_ = 0.0;
+    IrReader ir_reader_ = nullptr;
+    std::string ir_path_;  // file_mutex_
     HeadSwitch switch_;  // all on, always, for make_amp()
     std::string voice_notice_;  // the notice_ start_voice() wrote; load_mutex_
 

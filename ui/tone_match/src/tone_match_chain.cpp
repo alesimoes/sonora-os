@@ -183,7 +183,9 @@ CardView card_of(const analyze::ChainProposal& p, std::size_t i, const std::vect
     c.step = static_cast<int>(i);
     c.role = step_role(p, i);
     c.name = step_plugin_name(s.plugin_id);
-    if (s.plugin_id == "saturator") saturator_readouts(s, c);
+    if (analyze::cabinet_step(s)) {
+        c.name = s.ir_id.empty() ? std::string("Cabinet") : s.ir_id;
+    } else if (s.plugin_id == "saturator") saturator_readouts(s, c);
     else if (s.plugin_id == "eq") eq_readouts(s, c);
     else if (s.plugin_id == "amp") {
         if (const auto* in = find_param(s, "input")) c.readout1 = "Input " + signed_db(in->value);
@@ -218,6 +220,7 @@ std::string step_plugin_name(const std::string& plugin_id) {
 
 std::string step_role(const analyze::ChainProposal& p, std::size_t index) {
     const std::string& id = p.steps[index].plugin_id;
+    if (analyze::cabinet_step(p.steps[index])) return "Cab";
     if (id == "saturator") return "Saturator";
     if (id == "amp") return "Amp";
     if (id == "cab") return "Cab";
@@ -229,12 +232,13 @@ std::string step_role(const analyze::ChainProposal& p, std::size_t index) {
 std::vector<CardView> build_cards(const analyze::ChainProposal& p, bool captures_installed,
                                   const std::vector<std::string>& edited, const NcProbe& nc) {
     bool has_amp = false;
-    for (const auto& s : p.steps) has_amp = has_amp || s.plugin_id == "amp";
+    for (const auto& s : p.steps) has_amp = has_amp || (s.plugin_id == "amp" && !analyze::cabinet_step(s));
     // The ghost keeps the chain's shape visible: it sits where the amp
     // would, before the cab or the post-EQ, else at the end.
     std::size_t ghost_at = p.steps.size();
     for (std::size_t i = 0; i < p.steps.size(); ++i)
-        if (p.steps[i].plugin_id == "cab" || (p.steps[i].plugin_id == "eq" && i > 0)) {
+        if (p.steps[i].plugin_id == "cab" || analyze::cabinet_step(p.steps[i]) ||
+            (p.steps[i].plugin_id == "eq" && i > 0)) {
             ghost_at = i;
             break;
         }

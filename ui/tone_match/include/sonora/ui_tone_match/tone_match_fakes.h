@@ -90,7 +90,8 @@ inline analyze::ChainProposal guitar_proposal(bool with_amp) {
         amp.capture_id = "capture-a";
         p.steps.push_back(amp);
         ProposalStep cab;
-        cab.plugin_id = "cab";
+        cab.plugin_id = "amp";
+        cab.params = {{"head_on", 0.0}, {"cab_box", 1.0}};
         cab.ir_id = "ir-a";
         p.steps.push_back(cab);
     }

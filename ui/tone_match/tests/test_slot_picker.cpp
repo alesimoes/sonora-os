@@ -30,6 +30,10 @@ int test_only_the_amp_and_the_cabinet_get_a_picker() {
                               "urn:sonora:native:ampere", "http://example.org/amp", ""})
         CHECK(!picker_target(other, kind, slot));
 
+    // The amp's second picker is its cabinet's response; the cabinet has none.
+    CHECK(picker_target(kAmp, kind, slot, true) && kind == ac::LibraryKind::Ir && slot == "ir");
+    CHECK(!picker_target(kCab, kind, slot, true));
+
     Scratch s("target");
     const SharedShelf shelf(s.lib());
     const std::vector<PickerSlot> slots = {{"model", "Amp capture", {"nam"}, ""}};

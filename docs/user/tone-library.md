@@ -59,7 +59,10 @@ terminal tool and the Library tab still do everything except the choosing.
    name** to narrow it.
 4. Click an item. While the plug-in loads it the line says "Loading..."; then
    it says "Loaded:" and the item's name, and the item is outlined.
-5. **Built-in** unloads it. The amp or cabinet then plays its built-in sound
+5. The amp has a second list, **CABINET RESPONSE**, for its own cabinet: it is
+   heard with the amp's **Response** control at **own**, with **Head** off or
+   on a head.
+6. **Built-in** unloads it. The amp or cabinet then plays its built-in sound
    again: the amp a tube drive stage, the cabinet a closed 4x12-style speaker
    response. Use the insert's bypass to pass the signal through.
 

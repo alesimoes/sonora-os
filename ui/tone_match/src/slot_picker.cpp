@@ -28,7 +28,13 @@ bool is_native(const std::string& plugin_id, const char* name) {
 
 }  // namespace
 
-bool picker_target(const std::string& plugin_id, ampcab::LibraryKind& kind, std::string& slot_id) {
+bool picker_target(const std::string& plugin_id, ampcab::LibraryKind& kind, std::string& slot_id, bool response) {
+    if (response) {
+        if (!is_native(plugin_id, "amp")) return false;
+        kind = ampcab::LibraryKind::Ir;
+        slot_id = "ir";
+        return true;
+    }
     if (is_native(plugin_id, "amp")) {
         kind = ampcab::LibraryKind::Nam;
         slot_id = "model";
@@ -53,17 +59,18 @@ std::string sha_of_slot_path(const std::string& path) {
 }
 
 PickerView build_picker(const SharedShelf& shelf, const std::string& plugin_id,
-                        const std::vector<PickerSlot>& slots, const std::string& query) {
+                        const std::vector<PickerSlot>& slots, const std::string& query, bool response) {
     PickerView v;
     ampcab::LibraryKind kind = ampcab::LibraryKind::Nam;
     std::string slot_id;
-    if (!picker_target(plugin_id, kind, slot_id)) return v;
+    if (!picker_target(plugin_id, kind, slot_id, response)) return v;
     const auto slot = std::find_if(slots.begin(), slots.end(), [&](const PickerSlot& s) { return s.id == slot_id; });
     if (slot == slots.end()) return v;  // the engine did not offer the slot: no picker that cannot work
     const bool nam = kind == ampcab::LibraryKind::Nam;
     v.visible = true;
     v.slot_id = slot_id;
-    v.title = nam ? "AMP CAPTURE" : "CABINET RESPONSE";
+    // The amp's own response is heard only with its Response control at own.
+    v.title = nam ? "AMP CAPTURE" : response ? "CABINET RESPONSE (RESPONSE: OWN)" : "CABINET RESPONSE";
     const std::string held = sha_of_slot_path(slot->path);
     // An empty slot is not silence: the amp plays its built-in capture and the
     // cabinet its built-in response (plugins/native amp.h, cab.h).

@@ -58,17 +58,24 @@ std::unique_ptr<ToneSlots> wire_tone_slots(
     ControlAdapter& engine, ShellModel& model, SessionModel& session, InsertModel& inserts, QQmlContext* context,
     std::function<void(uint64_t seq, bool ok, const std::string& message)> unclaimed_set) {
     auto wired = std::make_unique<ToneSlots>();
-    wired->picker = std::make_unique<ToneSlotPickerController>([&inserts](uint64_t& insert, std::string& plugin) {
+    const ToneSlotPickerController::Panel panel = [&inserts](uint64_t& insert, std::string& plugin) {
         return inserts.panelOpen() &&
                panel_insert(inserts.controller(), inserts.panelTrack(), inserts.panelSlot(), insert, plugin);
-    });
+    };
+    wired->picker = std::make_unique<ToneSlotPickerController>(panel);
     wired->picker->setLink(file_link(engine, session));
+    wired->cab_picker = std::make_unique<ToneSlotPickerController>(panel, true);
+    wired->cab_picker->setLink(file_link(engine, session));
     wired->missing = std::make_unique<MissingModelsController>(MissingModelsController::Source{
         [&session] { return session.engineFolder().toStdString(); },
         [&inserts]() -> const model::Snapshot& { return inserts.controller().snapshot(); }});
     wired->missing->setLink(file_link(engine, session));
 
     ToneSlotPickerController* picker = wired->picker.get();
+    ToneSlotPickerController* cab = wired->cab_picker.get();
+    QObject::connect(&inserts, &InsertModel::panelChanged, cab, &ToneSlotPickerController::refresh);
+    QObject::connect(&session, &SessionModel::sessionOpened, cab, &ToneSlotPickerController::reset);
+    context->setContextProperty(QStringLiteral("toneCabPicker"), cab);
     MissingModelsController* missing = wired->missing.get();
     QObject::connect(&inserts, &InsertModel::panelChanged, picker, &ToneSlotPickerController::refresh);
     QObject::connect(&session, &SessionModel::sessionOpened, picker, &ToneSlotPickerController::reset);
@@ -78,15 +85,15 @@ std::unique_ptr<ToneSlots> wire_tone_slots(
     context->setContextProperty(QStringLiteral("toneSlotPicker"), picker);
     context->setContextProperty(QStringLiteral("missingModels"), missing);
 
-    model.setReplyHook(api::kCommandPluginFileGet, [&inserts, picker, missing](const CommandOutcome& r) {
+    model.setReplyHook(api::kCommandPluginFileGet, [&inserts, picker, cab, missing](const CommandOutcome& r) {
         const bool ok = r.result == DispatchResult::Ok;
-        if (inserts.onTrimReply(r.seq, ok, r.message) || picker->onReply(r.seq, ok, r.message)) return;
+        if (inserts.onTrimReply(r.seq, ok, r.message) || picker->onReply(r.seq, ok, r.message) || cab->onReply(r.seq, ok, r.message)) return;
         missing->onReply(r.seq, ok, r.message);
     });
     model.setReplyHook(api::kCommandPluginFileSet,
-                       [&inserts, picker, missing, unclaimed = std::move(unclaimed_set)](const CommandOutcome& r) {
+                       [&inserts, picker, cab, missing, unclaimed = std::move(unclaimed_set)](const CommandOutcome& r) {
                            const bool ok = r.result == DispatchResult::Ok;
-                           if (inserts.onTrimReply(r.seq, ok, r.message) || picker->onReply(r.seq, ok, r.message) ||
+                           if (inserts.onTrimReply(r.seq, ok, r.message) || picker->onReply(r.seq, ok, r.message) || cab->onReply(r.seq, ok, r.message) ||
                                missing->onReply(r.seq, ok, r.message))
                                return;
                            if (unclaimed) unclaimed(r.seq, ok, r.message);

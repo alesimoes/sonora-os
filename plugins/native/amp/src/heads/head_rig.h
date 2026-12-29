@@ -27,6 +27,10 @@ namespace sonora::native::amp {
 HeadSpec loaded_head(std::uint32_t voice, const HeadSwitches& s, const cabinets::Rig& r, const char** error,
                      const HeadEntry* table = kHeads);
 
+// "cab_mic" (0 matched, then dynamic, ribbon, ...) as AS Cab's older
+// cabinets take it: matched is the dynamic.
+constexpr std::uint32_t older_mic(std::uint32_t choice) noexcept { return choice > 0 ? choice - 1 : 0; }
+
 // The same rig for the response.
 constexpr cab::CabSetup cab_setup(const cabinets::Rig& r, std::uint32_t position, double distance_cm,
                                   bool mic_on = true) noexcept {

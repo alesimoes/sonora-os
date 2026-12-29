@@ -33,7 +33,8 @@ public:
     // (the LV2 URI). False when no panel is open.
     using Panel = std::function<bool(uint64_t& insert, std::string& plugin_id)>;
 
-    explicit ToneSlotPickerController(Panel panel, QObject* parent = nullptr);
+    // `response`: the amp's cabinet response picker (slot_picker.h).
+    explicit ToneSlotPickerController(Panel panel, bool response = false, QObject* parent = nullptr);
 
     // Where plugin.file.get / set go; `hold` shows a refusal.
     void setLink(TrimFiles::Link link);
@@ -59,6 +60,7 @@ private:
     void hold(const std::string& text) const;
 
     Panel panel_;
+    bool response_ = false;
     std::unique_ptr<TrimFiles> files_;
     std::function<void(const std::string&)> hold_;
     ui_tone_match::SharedShelf shelf_;

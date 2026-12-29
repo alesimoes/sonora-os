@@ -9,6 +9,7 @@
 #include <cstdint>
 
 #include "amp_impl.h"
+#include "cab_curve.h"
 #include "cab_model.h"
 #include "heads/head_rig.h"
 #include "sonora/cabinets/rig.h"
@@ -31,6 +32,16 @@ bool cabinet_curve(const ParamSnapshot& p, const float* hz, float* db, std::uint
     // With the head off every voice plays the cabinet (head_off.cpp).
     const bool head_off = choice(p, kHeadOn, 1.0f) == 0;
     if ((cabinets::partner(voice) == nullptr && !head_off) || choice(p, kCab, 1.0f) == 0) return false;
+    const std::uint32_t box = choice(p, kCabBox, 0.0f);
+    // The own response is a file: nothing anyone computed.
+    if (box == kBoxOwn) return false;
+    if (box > kBoxOwn) {
+        cab::CabSetup s;
+        s.cabinet = box - kBoxOwn;
+        s.mic = older_mic(choice(p, kCabMic, 0.0f));
+        s.position = choice(p, kCabPosition, 1.0f);
+        return cab::voiced_magnitude_db(s, hz, db, n);
+    }
     const cabinets::Rig r =
         cabinets::rig(voice, {choice(p, kCabShape, 0.0f), choice(p, kCabSpeaker, 0.0f), choice(p, kCabMic, 0.0f)});
     const double distance = p.get(kCabDistance, static_cast<float>(cabinets::kDefaultDistanceCm));
@@ -42,9 +53,13 @@ class RigResponse final : public ResponseModel {
 public:
     ResponseKind kind() const noexcept override { return ResponseKind::Frequency; }
 
-    void frequency(const ParamSnapshot& p, double, const float* hz, float* db, std::uint32_t n,
+    void frequency(const ParamSnapshot& p, double sample_rate, const float* hz, float* db, std::uint32_t n,
                    int) const noexcept override {
-        if (cabinet_curve(p, hz, db, n)) return;
+        if (cabinet_curve(p, hz, db, n)) {
+            cab::add_cuts(p.get(kCabLowCut, 20.0f), p.get(kCabHighCut, 20000.0f),
+                          sample_rate > 0.0 ? sample_rate : 48000.0, hz, db, n);
+            return;
+        }
         for (std::uint32_t i = 0; i < n; ++i) db[i] = cab::kNoCurveDb;
     }
 };

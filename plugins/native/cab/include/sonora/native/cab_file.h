@@ -7,6 +7,7 @@
 #pragma once
 
 #include <string>
+#include <vector>
 
 #include "sonora/dsp/ir_prepare.h"
 #include "sonora/native/cab.h"
@@ -22,6 +23,10 @@ Cab::LoadResult load_cab_ir_wav(Cab& cab, const std::string& path, std::string& 
                                 const dsp::IrPrepare& prep);
 // The same, as recorded: the form Cab::IrReader takes.
 Cab::LoadResult load_cab_ir_wav(Cab& cab, const std::string& path, std::string& error);
+
+// The file's channel 0 and rate, with the same checks: for an owner that
+// loads the response itself (AS Amp).
+bool read_cab_ir_wav(const std::string& path, std::vector<float>& mono, double& rate, std::string& error);
 
 // make_cab_plugin() (cab.h) is defined here.
 

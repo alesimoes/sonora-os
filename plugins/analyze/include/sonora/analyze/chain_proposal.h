@@ -58,7 +58,7 @@ struct ProposalStep {
     std::string plugin_id;
     std::vector<ProposalParam> params;
     std::string capture_id;       // amp only; empty = none
-    std::string ir_id;            // cab only; empty = none
+    std::string ir_id;            // a cabinet step (below) or cab; empty = none
     std::optional<double> send_db;  // NewAux/Bus: the send level from the track
 };
 
@@ -97,8 +97,27 @@ struct ChainProposal {
     std::vector<FeatureResidual> residuals;
 };
 
+// The cabinet step is AS Amp with its head off ("head_on" 0): AS Cab is no
+// longer offered for insert.
+inline bool cabinet_step(const ProposalStep& s) noexcept {
+    if (s.plugin_id != "amp") return false;
+    for (const auto& q : s.params)
+        if (q.id == "head_on") return q.value < 0.5;
+    return false;
+}
+
+// A cabinet step that plays its own response ("cab_box" 1), the one an IR
+// is heard on.
+inline bool takes_ir(const ProposalStep& s) noexcept {
+    if (s.plugin_id == "cab") return true;  // the plug-in older sessions hold
+    if (!cabinet_step(s)) return false;
+    for (const auto& q : s.params)
+        if (q.id == "cab_box") return q.value == 1.0;
+    return false;
+}
+
 // Every step's plugin in `allowed`; a Bus step names its bus, others do not;
-// a capture only on amp, an IR only on cab; finite numbers; residuals with
+// a capture only on an amp with its head, an IR only where it is heard; finite numbers; residuals with
 // a positive tolerance and the verdict their numbers give.
 inline bool proposal_valid(const ChainProposal& p, const std::vector<std::string>& allowed, std::string& error) {
     for (const auto& s : p.steps) {
@@ -113,8 +132,8 @@ inline bool proposal_valid(const ChainProposal& p, const std::vector<std::string
             error = "chain proposal: a bus step names its bus; a track step names nothing";
             return false;
         }
-        if ((!s.capture_id.empty() && s.plugin_id != "amp") || (!s.ir_id.empty() && s.plugin_id != "cab")) {
-            error = "chain proposal: capture only on amp, IR only on cab";
+        if ((!s.capture_id.empty() && (s.plugin_id != "amp" || cabinet_step(s))) || (!s.ir_id.empty() && !takes_ir(s))) {
+            error = "chain proposal: capture only on amp, IR only on a cabinet step playing its own response";
             return false;
         }
         if (s.send_db && (s.target == StepTarget::Track || !std::isfinite(*s.send_db))) {

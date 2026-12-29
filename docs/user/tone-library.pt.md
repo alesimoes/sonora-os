@@ -62,7 +62,10 @@ terminal e a aba Library continuam fazendo tudo, menos a escolha.
    name** para filtrar.
 4. Clique num item. Enquanto o plugin carrega, a linha diz "Loading..."; depois
    diz "Loaded:" e o nome do item, que fica contornado.
-5. **Built-in** descarrega. O amp ou a caixa voltam ao som que vem dentro do
+5. O amp tem uma segunda lista, **CABINET RESPONSE**, para a caixa dele: ela é
+   ouvida com o controle **Response** do amp em **own**, com **Head** desligado
+   ou num cabeçote.
+6. **Built-in** descarrega. O amp ou a caixa voltam ao som que vem dentro do
    plugin: no amp um estágio valvulado de drive, na caixa a resposta de um
    falante tipo 4x12 fechado. Para passar o sinal sem alteração, use o bypass
    do insert.

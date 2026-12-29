@@ -19,16 +19,17 @@ void AmpImpl::prepare_head_off(std::uint32_t latency) {
     if (!has_voices_ || cab_active_ || value(kCab) < 0.5f) return;
     const auto choice = [this](std::uint32_t id) { return static_cast<std::uint32_t>(value(id)); };
     const cabinets::Rig r = cabinets::rig(choice(kVoice), {choice(kCabShape), choice(kCabSpeaker), choice(kCabMic)});
-    cab_active_ = cab_.prepare(cab_setup(r, choice(kCabPosition), value(kCabDistance), value(kCabMicOn) >= 0.5f), sample_rate(), channels());
-    if (cab_active_ || !off || !notice_.empty()) return;
+    const char* why = start_cabinet(r);
+    if (why == nullptr || !off || !notice_.empty()) return;
     // Cleared as a voice's refusal is, by the next start_voice().
-    voice_notice_ = std::string("the cabinet cannot run here; the input passes (") + cab_.error() + ")";
+    voice_notice_ = std::string("the cabinet cannot run here; the input passes (") + why + ")";
     notice_ = voice_notice_;
     notice_is_builtin_ = false;
 }
 
 void AmpImpl::on_param(std::uint32_t index, bool jump) noexcept {
     if (index == kHeadOn) switch_.set(value(kHeadOn) >= 0.5f, jump);
+    else if (index == kCabLowCut || index == kCabHighCut) move_cut(index, jump);
 }
 
 void AmpImpl::mix_head_off(float* const* wet, float* const* bare, std::uint32_t frames) noexcept {
@@ -45,7 +46,7 @@ void AmpImpl::mix_head_off(float* const* wet, float* const* bare, std::uint32_t 
         }
     }
     if (!cab_active_) return;
-    cab_.process(shared ? wet : bare, frames);
+    play_cabinet(shared ? wet : bare, frames);
     if (shared) return;
     for (std::uint32_t c = 0; c < chs; ++c)
         for (std::uint32_t i = 0; i < frames; ++i) wet[c][i] += bare[c][i];

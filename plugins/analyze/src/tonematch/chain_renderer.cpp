@@ -27,6 +27,7 @@ namespace sonora::analyze::tonematch {
 struct NativeChainRenderer::Stage {
     std::string plugin;
     std::string resource;  // the capture or IR id this instance was built with
+    bool cabinet = false;  // an amp built as a cabinet (cabinet_step)
     std::unique_ptr<native::Processor> proc;
     native::Cab* cab = nullptr;
     native::Amp* amp = nullptr;
@@ -39,7 +40,32 @@ struct NativeChainRenderer::Stage {
 
 namespace {
 
-const std::string& resource_of(const ProposalStep& s) { return s.plugin_id == "amp" ? s.capture_id : s.ir_id; }
+const std::string& resource_of(const ProposalStep& s) {
+    return s.plugin_id == "amp" && !cabinet_step(s) ? s.capture_id : s.ir_id;
+}
+
+// Channel 0 of the response behind `id`.
+bool read_ir(const RenderResolvers& resolvers, const std::string& id, std::vector<float>& ir, double& rate,
+             std::string& error) {
+    const std::string path = resolvers.ir_path ? resolvers.ir_path(id) : std::string();
+    if (path.empty()) {
+        error = "tonematch: no file for impulse response '" + id + "'";
+        return false;
+    }
+    WavReader r;
+    if (!r.open(path, error)) return false;
+    const std::size_t frames = static_cast<std::size_t>(r.frames());
+    const std::size_t ch = std::max<std::size_t>(r.channels(), 1);
+    std::vector<float> all(frames * ch);
+    if (r.read(0, static_cast<std::int64_t>(frames), all.data()) != static_cast<std::int64_t>(frames) || frames == 0) {
+        error = "tonematch: cannot read impulse response '" + id + "'";
+        return false;
+    }
+    ir.resize(frames);
+    for (std::size_t i = 0; i < frames; ++i) ir[i] = all[i * ch];
+    rate = r.sample_rate();
+    return true;
+}
 
 int param_index(const native::Descriptor& d, const std::string& id) {
     for (std::uint32_t i = 0; i < d.param_count; ++i)
@@ -54,24 +80,17 @@ NativeChainRenderer::~NativeChainRenderer() = default;
 
 bool NativeChainRenderer::load_resource(Stage& st, const ProposalStep& step, std::string& error) {
     const std::string& id = resource_of(step);
-    if (step.plugin_id == "cab" && !id.empty()) {
-        const std::string path = resolvers_.ir_path ? resolvers_.ir_path(id) : std::string();
-        if (path.empty()) {
-            error = "tonematch: no file for impulse response '" + id + "'";
-            return false;
-        }
-        WavReader r;
-        if (!r.open(path, error)) return false;
-        const std::size_t frames = static_cast<std::size_t>(r.frames());
-        const std::size_t ch = std::max<std::size_t>(r.channels(), 1);
-        std::vector<float> all(frames * ch), ir(frames);
-        if (r.read(0, static_cast<std::int64_t>(frames), all.data()) != static_cast<std::int64_t>(frames) || frames == 0) {
-            error = "tonematch: cannot read impulse response '" + id + "'";
-            return false;
-        }
-        for (std::size_t i = 0; i < frames; ++i) ir[i] = all[i * ch];
-        const auto res = st.cab->load_ir(ir.data(), frames, r.sample_rate());
-        if (res != native::Cab::LoadResult::Ok && res != native::Cab::LoadResult::Truncated) {
+    if ((step.plugin_id == "cab" || cabinet_step(step)) && !id.empty()) {
+        std::vector<float> ir;
+        double rate = 0.0;
+        if (!read_ir(resolvers_, id, ir, rate, error)) return false;
+        const bool taken = st.amp != nullptr
+                               ? st.amp->load_ir(ir.data(), ir.size(), rate) == native::Amp::LoadResult::Ok
+                               : [&] {
+                                     const auto res = st.cab->load_ir(ir.data(), ir.size(), rate);
+                                     return res == native::Cab::LoadResult::Ok || res == native::Cab::LoadResult::Truncated;
+                                 }();
+        if (!taken) {
             error = "tonematch: the cabinet refused impulse response '" + id + "'";
             return false;
         }
@@ -186,7 +205,8 @@ bool NativeChainRenderer::render(const ChainProposal& chain, const MonoBuffer& d
 
 namespace {
 
-std::unique_ptr<native::Processor> make_builtin(const std::string& plugin, native::Cab*& cab, native::Amp*& amp) {
+std::unique_ptr<native::Processor> make_builtin(const std::string& plugin, bool cabinet, native::Cab*& cab,
+                                                native::Amp*& amp) {
     if (plugin == "eq") return native::make_eq();
     if (plugin == "saturator") return native::make_saturator();
     // Vocal Glue's chain (ADR-0312 §3): the same natives the host runs.
@@ -207,16 +227,17 @@ std::unique_ptr<native::Processor> make_builtin(const std::string& plugin, nativ
         return c;
     }
     if (plugin == "amp") {
-        auto a = native::make_amp();
+        // A cabinet needs the plug-in's parameters; a capture only the five.
+        auto a = cabinet ? native::make_amp_plugin() : native::make_amp();
         amp = a.get();
         return a;
     }
     return nullptr;
 }
 
-std::unique_ptr<native::Processor> make_processor(const RenderResolvers& r, const std::string& plugin,
+std::unique_ptr<native::Processor> make_processor(const RenderResolvers& r, const std::string& plugin, bool cabinet,
                                                   native::Cab*& cab, native::Amp*& amp) {
-    if (auto p = make_builtin(plugin, cab, amp)) return p;
+    if (auto p = make_builtin(plugin, cabinet, cab, amp)) return p;
     return r.extra_processor ? r.extra_processor(plugin) : nullptr;
 }
 
@@ -243,12 +264,13 @@ bool NativeChainRenderer::render_planar(const ChainProposal& chain, std::vector<
     for (std::size_t si = 0; si < chain.steps.size(); ++si) {
         const ProposalStep& step = chain.steps[si];
         if (step.target != StepTarget::Track) continue;  // sends are not part of a render
-        if (pos < stages_.size() && (stages_[pos]->plugin != step.plugin_id || stages_[pos]->resource != resource_of(step)))
+        if (pos < stages_.size() && (stages_[pos]->plugin != step.plugin_id || stages_[pos]->resource != resource_of(step) || stages_[pos]->cabinet != cabinet_step(step)))
             stages_.resize(pos);
         if (pos >= stages_.size()) {
             auto st = std::make_unique<Stage>();
             st->plugin = step.plugin_id;
-            st->proc = make_processor(resolvers_, step.plugin_id, st->cab, st->amp);
+            st->cabinet = cabinet_step(step);
+            st->proc = make_processor(resolvers_, step.plugin_id, st->cabinet, st->cab, st->amp);
             if (!st->proc) {
                 error = "tonematch: no native processor '" + step.plugin_id + "' to render with";
                 return false;
