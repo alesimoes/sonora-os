@@ -1,50 +1,51 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // Ember as a cascade (ADR-0417 amendment 3).
-// The shape is the printed circuit's (ember.cpp): its four cathodes with the
-// third one cold, no network round the Gain pot after the first, the
-// series network with the capacitor across it, the stack after the fourth, a
-// pair of small pentodes with no feedback loop. The other figures are fitted so
-// that level and band balance stay near that circuit's renders through the same
-// cabinet; none is a circuit claim.
-//
-// The fit is not the printed values taken one for one: with the printed gain the
-// cascade stops following the playing (the circuit itself gives back 0.2 dB of
-// 24) and aliases over the bar, and it has no grid blocking, so the corner ahead
-// of the second valve stands in for the bass that blocking takes from the
-// circuit. An earlier voicing invented a bell of 8 dB at 150 Hz, gave up most of
-// the gain (5 LU short at noon, 30 with the Gain nearly shut) and left the
-// series network out.
+// The shape and the parts are the printed circuit's (ember.cpp): its four
+// cathodes with the third one cold and the others' 1 uF, the coupling
+// capacitors the grids charge, the series networks ahead of the second valve
+// and of the third, the stack after the fourth, a pair of small pentodes with
+// no feedback loop. The figures of the Fitted table are not circuit claims
+// (voicing_fit.h).
 #include "voicing.h"
+#include "voicing_fit.h"
 
 namespace sonora::native::amp {
 
 using namespace voicing;
 
+namespace {
+
+constexpr Fitted kFitted = {{41.586, 225.06, 168.91, 4.0776},
+                            {4390.5, 30000.0, 6013.4, 2809.3},
+                            {0.83609, 0.93848, 0.70092, 0.99357},
+                            0.038892, 0.10641, 142.76, 0.17726, 120.31, 5.8482,
+                            1588.5, 8.4897, 16668.0, 2930.4, 108.74, 90.0, 0.03227};
+
+}  // namespace
+
 // Four stages into a small pair: thick, early to sag.
 HeadSpec ember_voice(const HeadSwitches& s) {
     CascadeChannel c;
-    add(c, cascade_stage(1.5e3, 3.0, 21e3, 0.62, 68e3));
-    add(c, cascade_stage(1.8e3, 810.0, 22e3, 0.75));
-    add(c, cascade_stage(10e3, 12.0, 18e3, 0.56, 470e3, false));
-    add(c, cascade_stage(1.5e3, 9.0, 3.2e3, 0.98));
-    // The printed 470k with 470 pF across it, ahead of the cold stage.
-    c.lift_hz = 260.0;
-    c.lift_floor = 0.18;
+    c.cathode_f[0] = c.cathode_f[1] = c.cathode_f[3] = 1e-6;
+    c.coupling_f[1] = 2.2e-9;
+    c.coupling_f[2] = c.coupling_f[3] = 22e-9;
+    add(c, cascade_stage(1.5e3, 0.0, 0.0, 0.0, 68e3));
+    add(c, cascade_stage(1.8e3, 0.0, 0.0, 0.0, 10e3));
+    add(c, cascade_stage(10e3, 0.0, 0.0, 0.0, 470e3, false));
+    add(c, cascade_stage(1.5e3, 0.0, 0.0, 0.0, 470e3));
+    // The printed 470k // 470 pF into 470k, after the second valve.
+    c.shelf_floor[1] = 0.5;
+    c.shelf_hz[1] = 720.0;
     // The printed stack.
     c.stack = {250e3, 1e6, 25e3, 33e3, 500e-12, 22e-9, 22e-9};
     c.stack_after = 3;
-    c.gain_at_noon = 0.048;
-    c.drive_at_noon = 0.228;
-    c.body_hz = 90.0;
-    c.body_db = -0.35;
-    c.scoop_hz = 1270.0;
-    c.scoop_db = 8.0;
-    c.snub_hz = 2900.0;
-    c.power = small_pentodes(0.156);
-    // Loop open: the speaker shapes it.
-    c.output_ohms = 30.0;
+    apply(c, kFitted);
+    c.power = small_pentodes(c.power.sag);
     if (s.half_power) c.power.supply_v = 250.0;
+    // Held to -70 dBc at Gain 2, 5 and 10 in both qualities (the head's sound test).
+    c.oversample = c.eco_oversample = 4;
+    c.up_share = 0.38;
     c.knobs.gain = knob(HeadKnob::Gain);
     c.knobs.master = knob(HeadKnob::Master);
     tone_bank(c.knobs, 0);

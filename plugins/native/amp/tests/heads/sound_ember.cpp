@@ -116,8 +116,8 @@ int balance() {
         // The Gain all but shut, the Master far round.
         {"low gain", {{K::Gain, 0.16}, {K::Middle, 10}, {K::Treble, 1.4}, {K::Master, 10}},
          4.0, {4, 4, 4, 4, 4, 10}},
-        {"noon", {}, 3.0, {6, 6, 6, 6, 4, 10}},
-        {"gain 8", {{K::Gain, 8}}, 3.0, {6, 6, 6, 6, 4, 10}},
+        {"noon", {}, 2.0, {4, 5, 3, 4, 3, 3}},
+        {"gain 8", {{K::Gain, 8}}, 2.0, {5, 6, 3, 4, 3, 3}},
     };
     int failures = 0;
     for (const Setting& c : settings) {
@@ -143,8 +143,14 @@ int balance() {
 
 int main() {
     using namespace sonora::native::suites::head_sound;
+    const auto half_power = [] {
+        HeadSwitches s = sw(0);
+        s.half_power = true;
+        return s;
+    };
     const int sound = run({
         {"ember", 7, sw(0), false, 1.7},
+        {"ember half power", 7, half_power(), false, 0.0, true},
     });
     return balance() | sound;
 }
