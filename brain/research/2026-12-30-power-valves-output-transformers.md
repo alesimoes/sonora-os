@@ -136,7 +136,7 @@ Lp and leakage measured by the maker with secondary open and shorted; all at **1
 1750X (1.7k, 100 W): DCR 32.6 ohm, excitation 15 mA max at 240 V 400 Hz; no Lp or leakage.
 
 **Lp depends on drive level.** At 1 V the core is at its initial permeability, so these Lp values are
-probably low for a driven amplifier (D as operating values). Lundahl and others quote measurements at
+probably low for a driven amplifier (D as operating values). One maker's method note [L] measures at
 working voltage for that reason.
 
 ### 6.3 Per head
@@ -228,6 +228,8 @@ ngspice, never a commercial plugin (ADR-0011).
 - [P] The Valve Wizard, long-tailed pair: https://www.valvewizard.co.uk/acltp.html
 - [H] Hammond: https://www.hammfg.com/files/parts/pdf/1750U.pdf (same path for 1750M, P, PA, Q, R, T, V,
   X, 1760L, W)
+- [L] Lundahl, measuring primary inductance:
+  https://lundahltransformers.com/wp-content/uploads/datasheets/How%20to%20measure%20primary%20inductance%20in%20output%20transformers.pdf
 - [T] Paiva et al., "Real-time audio transformer emulation for virtual tube amplifiers", EURASIP J. Adv.
   Signal Process. 2011, doi 10.1155/2011/347645:
   https://asp-eurasipjournals.springeropen.com/counter/pdf/10.1155/2011/347645.pdf
