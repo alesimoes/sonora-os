@@ -509,10 +509,17 @@ at 0.20, the same at 4x, 8x and 16x; the Forge lead's 0.18 was not measured and 
 
 **Eco aliasing, measured** (worst of 1246 and 5002 Hz at -18 dBFS, dBc). Gain and Master at 5: every
 head -69 or better (most -72 to -125). Held by the tests where main held it: apex crunch with the
-Gain at 10 reads -68.4 (1246 Hz) and -51.1 (5002 Hz) against -70, and **that test fails**. The power
-end is not the cause (the same without it); the preamp as refitted on the printed parts is. It needs
-16x, over class E. Recorded, not held: Gain at 10, -48 to -86; Master at 10, -42 to -88 (Forge,
-clean Bulwark, Crown head, Anvil and Ember are the -42 to -59 ones).
+Gain at 10. The refit on the printed parts first read -68.4 and -51.1 there (16x was needed, over
+class E; the power end was not the cause). The crunch was fitted again with that bar and Standard's
+Master 10 as constraints: -71.7 (1246 Hz) and -71.0 (5002 Hz) in Eco, -73.7 or better in Standard,
+level and bands inside the same balance bars. What it costs: at low Gain the crunch sits 2.4 dB under
+its circuit (bar 2.5) and, on a recorded DI, its 6 to 12 kHz share is about 3.4 dB under (report only,
+no bar). Its roll-offs, dividers and couplings are fitted figures, not circuit claims. Recorded, not
+held: Gain at 10, -48 to -86; Master at 10, -42 to -88 (Forge, clean Bulwark, Crown head, Anvil and
+Ember are the -42 to -59 ones).
+
+**Silence.** The inverter's table is zeroed on its own interpolated rest point: before, it stood off
+zero by its interpolation error, and five heads put -90 to -108 dBFS out on silence.
 
 **CPU** (us per 128 samples at 48 kHz, head and cabinet, p50; this development machine). Class E is
 250 us p50 and 500 us p99, for a mono input.

@@ -179,7 +179,10 @@ bool build_inverter_curve(const InverterSpec& s, dsp::ValveCurve* out) {
         const double f = in[k] > in[k - 1] ? (u - in[k - 1]) / (in[k] - in[k - 1]) : 1.0;
         return swing[k - 1] + f * (swing[k] - swing[k - 1]) - at_zero;
     };
-    return out->build(curve, -kInverterRangeV, kInverterRangeV, kPoints);
+    // Rest is 0 exactly: the solved table's interpolation misses the resting
+    // point by a little, and that step is heard on silence.
+    const double at_rest = curve(0.0);
+    return out->build([&](double x) { return curve(x) - at_rest; }, -kInverterRangeV, kInverterRangeV, kPoints);
 }
 
 bool build_power_curve(const PowerSpec& p, dsp::ValveCurve* out) {

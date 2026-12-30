@@ -36,11 +36,15 @@ constexpr Fitted kClean = {{18.316, 70.163},
                            {0.24109, 0.25768},
                            0.050011, 0.29134, 962.11, 0.43618, 53.856, 7.4096,
                            3629.5, -4.3617, 13829.0, 2756.7, 75.169, 71.633};
-constexpr Fitted kCrunch = {{37.784, 40.349, 111.93, 8.3329},
-                            {3203.4, 22885.0, 46679.0, 3205.6},
-                            {0.48547, 0.89437, 0.021718, 0.35002},
-                            0.21032, 2.0547, 597.9, 0.26563, 296.75, -9.9632,
-                            2887.4, -12.0, 5918.1, 5311.1, 106.68, 90.0};
+// The crunch is fitted with the aliasing bar as a constraint: -70 dBc in Eco
+// (4x, the class E factor) at Gain 10 and in Standard at Master 10. The first
+// refit on the printed parts met it at 16x only (-51 dBc at 5 kHz in Eco):
+// first-order ADAA leaves this much to the levels and roll-offs round a curve.
+constexpr Fitted kCrunch = {{7.7489, 52.977, 27.735, 23.545},
+                            {8568.4, 2194.4, 30779.0, 4973.0},
+                            {0.49971, 1.6, 0.1464, 0.24509},
+                            0.0168, 2.1568, 242.68, 0.20365, 386.91, -6.6395,
+                            2668.7, -10.432, 4981.6, 5042.6, 164.08, 7.7205};
 constexpr Fitted kLead = {{7.1198, 84.215, 23.442, 2.4517, 17.476},
                           {10141.0, 6471.9, 1636.9, 19285.0, 3922.2},
                           {0.20149, 0.055524, 0.072739, 0.043891, 0.24142},
