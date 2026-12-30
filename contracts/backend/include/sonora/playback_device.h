@@ -42,14 +42,13 @@ inline std::string without_server_id(const std::string& device) {
 }
 
 // What `chosen` is called now: itself while present, and after a reconnect
-// renumbered it, the one device that differs only in the id. Empty when
-// absent, or when two could be it.
+// renumbered it, the one device that differs only in the id, which either
+// name may lack. Empty when absent, or when two could be it.
 inline std::string present_name(const std::vector<PortInfo>& all, const std::string& chosen) {
     for (const PortInfo& p : all) {
         if (p.device == chosen) return chosen;
     }
     const std::string base = without_server_id(chosen);
-    if (base == chosen) return {};
     std::string found;
     for (const PortInfo& p : all) {
         if (p.device == found || without_server_id(p.device) != base) continue;

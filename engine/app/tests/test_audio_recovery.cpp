@@ -162,6 +162,9 @@ int test_chosen_headphones_come_back_renumbered() {
     m.headphones = "WH-1000XM5-351";
     if (suspend_and_wake(m, audio, recovery) != 0) return 1;
     CHECK(audio.playback_device() == "WH-1000XM5-351");
+    // The report names it as it is called now, or the interface says the
+    // choice is not in use.
+    CHECK(audio.output_report().chosen == "WH-1000XM5-351");
 
     // Two that differ only in the number: neither is taken for a third.
     const std::vector<backend::PortInfo> two = {{"A-1", "A-1:l", 0}, {"A-2", "A-2:l", 0}, {"B", "B:l", 0}};
@@ -171,12 +174,23 @@ int test_chosen_headphones_come_back_renumbered() {
     return 0;
 }
 
+// Saved while the headphones had no id, and they came back with one.
+int test_a_saved_name_without_an_id_finds_the_numbered_device() {
+    std::vector<backend::PortInfo> all = {{"A-1", "A-1:l", 0}, {"B", "B:l", 0}};
+    all.back().system_default = true;
+    CHECK(backend::select_playback(all, "A", "").front().device == "A-1");
+    all.push_back({"A-2", "A-2:l", 0});
+    CHECK(backend::select_playback(all, "A", "").front().device == "B");
+    return 0;
+}
+
 }  // namespace
 
 int main() {
     if (test_lost_and_found() != 0) return 1;
     int failed = test_wakes_and_follows_the_default_output();
     failed += test_chosen_headphones_come_back_renumbered();
+    failed += test_a_saved_name_without_an_id_finds_the_numbered_device();
     if (failed != 0) return 1;
     std::printf("test_audio_recovery: ok\n");
     return 0;

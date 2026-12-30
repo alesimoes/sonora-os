@@ -162,5 +162,6 @@ Unverified on hardware: a real suspend, and a Bluetooth headset under PipeWire.
   on the dead one. `contracts/backend` gains `release()`: deactivate and give up the server
   connection, the object staying alive for the any-thread readers. `SwitchableBackend` calls it on
   every backend it sets aside; JACK closes its client there.
-- A chosen output whose name ends in a server id ("WH-1000XM5-320") is taken for the one device
-  present with the same name and another id. Two such devices are ambiguous and neither is taken.
+- A chosen output that is absent is taken for the one device present with the same name but for
+  the server id ("WH-1000XM5-320"), which either name may lack, and the output report names it as
+  it is called now. Two such devices are ambiguous and neither is taken.

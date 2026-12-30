@@ -226,6 +226,13 @@ api::AudioOutputReport SwitchableBackend::output_report() const {
     r.chosen = config_.playback_device;
     r.current = playback_device();
     r.refused = output_refused_;
+    // A renumbered choice is reported as it is called now: the interface
+    // compares the two names. The ports are listed only when the ids differ.
+    if (!r.current.empty() && r.current != r.chosen &&
+        backend::without_server_id(r.current) == backend::without_server_id(r.chosen) &&
+        backend::present_name(owned_->physical_playback_ports(), r.chosen) == r.current) {
+        r.chosen = r.current;
+    }
     return r;
 }
 
