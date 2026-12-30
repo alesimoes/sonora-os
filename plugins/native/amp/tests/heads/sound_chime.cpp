@@ -32,6 +32,8 @@ constexpr double kBands[][2] = {{120, 300}, {300, 1000}, {1000, 3000}, {3000, 60
 constexpr int kBandCount = 5;
 constexpr double kLevelBar = 3.0;                           // dB either way
 constexpr double kBandBar[kBandCount] = {4, 5, 5, 6, 10};  // dB either way
+// What the Bright switch adds in each band, against what the print's adds.
+constexpr double kBrightBar = 2.5;  // dB either way
 
 // A power chord struck twice a second, ringing off.
 std::vector<float> playing() {
@@ -49,7 +51,7 @@ std::vector<float> playing() {
     return x;
 }
 
-bool render(double gain, const HeadEntry* table, std::vector<float>& x) {
+bool render(double gain, bool bright, const HeadEntry* table, std::vector<float>& x) {
     const cabinets::Rig r = cabinets::rig(kVoice, {});
     const char* why = "";
     HeadEngine head;
@@ -59,6 +61,7 @@ bool render(double gain, const HeadEntry* table, std::vector<float>& x) {
         return false;
     HeadKnobs k;
     k.pos[at(HeadKnob::Gain)] = gain;
+    k.pos[at(HeadKnob::Bright)] = bright ? 1.0 : 0.0;
     head.set_knobs(k, true);
     head.reset();
     for (std::size_t p = 0; p + HeadEngine::kChunk <= x.size(); p += HeadEngine::kChunk) {
@@ -108,7 +111,7 @@ int balance() {
     int failures = 0;
     for (const auto& c : settings) {
         std::vector<float> circuit = playing(), played = circuit;
-        if (!render(c.gain, kCircuits, circuit) || !render(c.gain, kHeads, played)) {
+        if (!render(c.gain, false, kCircuits, circuit) || !render(c.gain, false, kHeads, played)) {
             std::printf("FAIL %s: prepare\n", c.name);
             return 1;
         }
@@ -126,6 +129,33 @@ int balance() {
     return failures;
 }
 
+// Failures of what Bright adds, band by band: the switch thrown on the head
+// against the switch thrown on its printed circuit.
+int bright_switch() {
+    int failures = 0;
+    for (const double gain : {0.2, 0.5, 0.8}) {
+        Figures f[2][2];
+        for (int table = 0; table < 2; ++table)
+            for (int on = 0; on < 2; ++on) {
+                std::vector<float> y = playing();
+                if (!render(gain, on != 0, table ? kHeads : kCircuits, y)) return failures + 1;
+                f[table][on] = figures(y);
+            }
+        const char* names[] = {"120-300 Hz", "300-1000 Hz", "1-3 kHz", "3-6 kHz", "6-12 kHz"};
+        for (int i = 0; i < kBandCount; ++i) {
+            const auto adds = [&](int table) {
+                return f[table][1].level_db + f[table][1].band_db[i] - f[table][0].level_db - f[table][0].band_db[i];
+            };
+            const double off = adds(1) - adds(0);
+            const bool ok = std::fabs(off) <= kBrightBar;
+            std::printf("%s gain %.0f Bright adds %+5.1f dB, the circuit's %+5.1f, %-12s bar %.1f\n", ok ? "ok  " : "FAIL",
+                        gain * 10.0, adds(1), adds(0), names[i], kBrightBar);
+            failures += !ok;
+        }
+    }
+    return failures;
+}
+
 }  // namespace
 
 int main() {
@@ -133,7 +163,7 @@ int main() {
     const int sound = run({
         {"chime", 4, sw(0), true, 36.5},
     });
-    const int off = balance();
+    const int off = balance() + bright_switch();
     std::printf("%d balance failures\n", off);
     return sound == 0 && off == 0 ? 0 : 1;
 }

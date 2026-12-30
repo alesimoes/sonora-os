@@ -53,6 +53,9 @@ HeadSpec chime_voice(const HeadSwitches& s) {
     c.knobs.treble = knob(HeadKnob::Treble);
     c.knobs.cut = knob(HeadKnob::Cut);
     c.knobs.bright = knob(HeadKnob::Bright);
+    // The print's 100 pF is barely heard once the valves clip: fitted to what
+    // the switch adds on the circuit (sound_chime.cpp).
+    c.bright_max = 0.5;
     return played(c, chime(s));
 }
 

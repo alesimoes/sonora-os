@@ -97,6 +97,11 @@ HeadSpec forge_voice(const HeadSwitches& s) {
     const bool first = s.channel == 0;
     CascadeChannel c = first ? lead(s.boost) : rhythm(s.notch);
     c.power = beam_tetrodes(0.08);
+    // Its clipping is the hardest of the heads': -70 dBc of aliasing with the
+    // Gain at 10 needs 16x, which Standard plays (sound_forge.cpp; about 4x
+    // the CPU). The sharper decimator is in both qualities.
+    c.oversample = 4;
+    c.up_share = 0.38;
     c.knobs.gain = knob(first ? HeadKnob::Gain : HeadKnob::Gain2);
     // As the second pot, so that it sits where it is printed: before V4B.
     c.knobs.gain2 = knob(first ? HeadKnob::Master : HeadKnob::Master2);

@@ -280,7 +280,7 @@ bool HeadEngine::prepare(const HeadSpec& spec, HeadQuality quality, double sampl
     };
     if (spec.cascade.on) {
         auto c = std::make_unique<CascadeAmp>();
-        if (!(sample_rate > 0.0) || !c->prepare(spec, sample_rate, channels))
+        if (!(sample_rate > 0.0) || !c->prepare(spec, sample_rate, channels, quality == HeadQuality::Standard))
             return refuse("this head cannot run in this session");
         c_ = std::move(c);
         return true;

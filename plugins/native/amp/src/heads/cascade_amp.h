@@ -2,7 +2,7 @@
 //
 // The player of cascade.h. Per channel:
 //
-//   gate, TIGHT --> 4x up (2x above 60 kHz), in either quality
+//   gate, TIGHT --> 4x up (2x above 60 kHz); a head may ask for more in Standard
 //     --> [high-pass, valve curve, low-pass] per stage, stack, GAIN
 //     --> snubber, body --> MASTER --> PRESENCE, DEPTH --> push-pull pair
 //     --> output transformer --> the speaker's impedance on the amplifier
@@ -11,14 +11,19 @@
 // Why not the circuit solver of head_engine.cpp: at its 2x a high-gain
 // cascade aliased at -17 dB, and 4x, at twice the cost, bought 5 dB. Curves
 // with first-order antiderivative anti-aliasing (Parker et al., DAFx-16,
-// adaa.h) cost a fraction of a solved sample. 4x is enough: 8x measured the
-// same aliasing at twice the cost.
+// adaa.h) cost a fraction of a solved sample. 4x is enough for most heads. A
+// hard-clipping one (Forge) needs 16x, which it gets in Standard: at 4x its
+// 5 kHz harmonics past 96 kHz fold back at -48 dBc with the Gain at 10, at 8x
+// -67, at 16x -90. 16x is over class E (ADR-0011 3.5), so Eco stays at 4x.
+// What lands just above Nyquist needs, in both, the sharper decimator of
+// CascadeChannel::up_share.
 //
 // The speaker loads a tube amplifier: with an output resistance Ro about the
 // nominal impedance, the voltage follows |Z| / (|Z| + Ro), a bell at the
 // resonance and a rise with the coil's inductance (cab_load.h's Z).
 //
-// Latency depends on the rate alone, never on a head, a switch or the quality.
+// Latency depends on the rate alone, never on a head, a switch or the quality
+// (oversampling.h, `latency`).
 #pragma once
 
 #include <array>
@@ -40,7 +45,8 @@ public:
     static constexpr std::uint32_t kChunk = 16;
 
     // Not real-time. `spec.cascade` is on; spec.power.load is the rig's speaker.
-    bool prepare(const HeadSpec& spec, double sample_rate, std::uint32_t channels);
+    // `full` is the Standard quality: the head's own `oversample` on top.
+    bool prepare(const HeadSpec& spec, double sample_rate, std::uint32_t channels, bool full);
     std::uint32_t latency() const noexcept { return latency_; }
     double level() const noexcept { return level_; }
 
@@ -75,6 +81,7 @@ private:
         double cap = 0.0, cap_pole = 0.0;  // what the capacitor adds, and its high-pass
     };
 
+    bool prepare_oversampler(double sample_rate, std::uint32_t channels, bool full);
     void design(const HeadSpec& spec);
     void calibrate(double sample_rate);
     double tick(Channel& ch, double x, const Drive& d) noexcept SONORA_RT;

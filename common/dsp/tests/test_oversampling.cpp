@@ -166,10 +166,55 @@ int test_oversampling_reduces_aliasing() {
 
 }  // namespace
 
+// The decimator that has the up-sampler's taps and more stages at the same
+// round trip: exact latency, flat band, and what a nonlinearity puts just above
+// Nyquist is gone before it folds.
+int test_shared_taps_keep_the_latency() {
+    for (double fs : kRates) {
+        Oversampler reference;
+        CHECK(reference.prepare(4, 1, 128));
+        for (std::uint32_t f : {4u, 8u, 16u}) {
+            Oversampler os;
+            CHECK(os.prepare(f, 1, 128, 0.4535, 100.0, 0.38, reference.latency()));
+            CHECK(os.latency() == reference.latency());
+            std::vector<float> in(4096, 0.0f);
+            in[100] = 1.0f;
+            const auto out = round_trip(os, in, 128, [](double x) { return x; });
+            std::size_t peak = 0;
+            for (std::size_t i = 0; i < out.size(); ++i)
+                if (std::fabs(out[i]) > std::fabs(out[peak])) peak = i;
+            CHECK(peak - 100 == os.latency());
+            double worst = 0.0;
+            for (double freq : {50.0, 1000.0, 10000.0, 18000.0, 20000.0}) {
+                os.reset();
+                worst = std::fmax(worst, std::fabs(sine_gain_db(os, fs, freq * fs / 48000.0)));
+            }
+            // The shorter up-sampler's droop: 0.13 dB at 20 kHz in 48 kHz.
+            CHECK_LE(worst, 0.15, "passband deviation (dB)");
+            // A tone made at the top rate, 25.2/48 of the base rate.
+            os.reset();
+            std::size_t n = 0;
+            const std::vector<float> silence(8192, 0.0f);
+            const auto folded = round_trip(os, silence, 128, [&](double) {
+                return std::sin(kTwoPi * 0.525 / f * static_cast<double>(n++));
+            });
+            double e = 0.0;
+            for (std::size_t i = 4096; i < folded.size(); ++i) e += static_cast<double>(folded[i]) * folded[i];
+            const double db = 10.0 * std::log10(2.0 * e / 4096.0 + 1e-30);
+            std::printf("oversampling %ux shared at %g: latency %u, 0.525 fs tone %.1f dB\n", f, fs, os.latency(), db);
+            CHECK_LE(db, -55.0, "tone above Nyquist (dB)");
+        }
+        Oversampler os;
+        CHECK(!os.prepare(16, 1, 128, 0.4535, 100.0, 1.0, 10));
+    }
+    return 0;
+}
+
 int main() {
     int failed = 0;
     failed += test_latency_is_exact();
     failed += test_up_delay_is_exact();
+    failed += test_shared_taps_keep_the_latency();
     failed += test_passband_is_flat();
     failed += test_oversampling_reduces_aliasing();
     if (failed != 0) {

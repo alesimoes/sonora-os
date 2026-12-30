@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "sonora/dsp/oversampling.h"
 
+#include <algorithm>
 #include <cmath>
 
 #include "sonora/dsp/fft.h"
@@ -53,38 +54,65 @@ double folded_dot(const double* c, const double* x, std::uint32_t k) noexcept {
 
 bool Oversampler::prepare(std::uint32_t factor, std::uint32_t channels,
                           std::uint32_t max_frames, double passband_ratio,
-                          double stopband_db) {
+                          double stopband_db, double up_share, std::uint32_t latency) {
     std::uint32_t s_count = 0;
     if (factor == 1) s_count = 0;
     else if (factor == 2) s_count = 1;
     else if (factor == 4) s_count = 2;
     else if (factor == 8) s_count = 3;
+    else if (factor == 16) s_count = 4;
     else return false;
     factor_ = factor;
 
     const double beta = kaiser_beta(stopband_db);
     stages_.assign(s_count, Stage{});
     taps_.assign(s_count, 0);
-    std::uint64_t top_delay = 0;
-    std::uint64_t up_delay = 0;
+    std::vector<std::uint32_t> ks(s_count);
     for (std::uint32_t s = 0; s < s_count; ++s) {
         const double rate = static_cast<double>(2u << s);  // output rate / base
         const double df = ((1u << s) - 2.0 * passband_ratio) / rate;
         const double n_est = (stopband_db - 7.95) / (2.285 * kTwoPi * df) + 1.0;
-        std::uint32_t k = static_cast<std::uint32_t>(std::ceil((n_est + 1.0) / 4.0));
-        if (k < 2) k = 2;
-        stages_[s].k = k;
-        stages_[s].even = halfband_even_taps(k, beta);
-        taps_[s] = 4 * k - 1;
-        top_delay += static_cast<std::uint64_t>(2 * k - 1) << (s_count - s);
-        // On the way up alone, a stage delays by 2k - 1 samples at its
-        // output rate.
-        up_delay += static_cast<std::uint64_t>(2 * k - 1) << (s_count - 1 - s);
+        ks[s] = std::max(2u, static_cast<std::uint32_t>(std::ceil((n_est + 1.0) / 4.0)));
+    }
+    // Only the first stage has a narrow transition: what is shared out and
+    // what a `latency` sets are its taps.
+    std::uint32_t first_up = 0, first_down = 0;
+    if (s_count > 0) {
+        first_up = static_cast<std::uint32_t>(clamp(std::round(up_share * ks[0]), 2.0, 1.0 * ks[0]));
+        first_down = 2 * ks[0] - first_up;
+    }
+    if (latency != 0) {
+        if (s_count == 0) return false;
+        std::int64_t left = static_cast<std::int64_t>(latency) << s_count;
+        for (std::uint32_t s = 1; s < s_count; ++s)
+            left -= static_cast<std::int64_t>(2 * (2 * ks[s] - 1)) << (s_count - 1 - s);
+        // The first stage delays by up + down - 1 base-rate samples.
+        const std::int64_t down = (left >> s_count) + 1 - first_up;
+        if (left < 0 || down < static_cast<std::int64_t>(first_up)) return false;
+        first_down = static_cast<std::uint32_t>(down);
+    }
+    std::uint64_t top_delay = 0;
+    std::uint64_t up_delay = 0;
+    for (std::uint32_t s = 0; s < s_count; ++s) {
+        const std::uint32_t up_k = s == 0 ? first_up : ks[s];
+        const std::uint32_t down_k = s == 0 ? first_down : ks[s];
+        stages_[s].k = up_k;
+        stages_[s].down_k = down_k;
+        stages_[s].even = halfband_even_taps(up_k, beta);
+        stages_[s].down_even = halfband_even_taps(down_k, beta);
+        taps_[s] = 4 * up_k - 1;
+        // A stage delays by 2k - 1 samples at its high rate, each way.
+        top_delay += static_cast<std::uint64_t>(2 * up_k - 1 + 2 * down_k - 1) << (s_count - 1 - s);
+        up_delay += static_cast<std::uint64_t>(2 * up_k - 1) << (s_count - 1 - s);
     }
     up_delay_ = static_cast<std::uint32_t>(up_delay);
     const std::uint64_t top = std::uint64_t{1} << s_count;
     pad_ = static_cast<std::uint32_t>((top - top_delay % top) % top);
     latency_ = static_cast<std::uint32_t>((top_delay + pad_) / top);
+    if (latency != 0) {
+        pad_ += static_cast<std::uint32_t>((latency - latency_) * top);
+        latency_ = latency;
+    }
 
     ch_.assign(channels, Channel{});
     for (Channel& c : ch_) {
@@ -92,8 +120,9 @@ bool Oversampler::prepare(std::uint32_t factor, std::uint32_t channels,
         for (std::uint32_t s = 0; s < s_count; ++s) {
             const std::uint32_t k = stages_[s].k;
             c.stages[s].up_hist.assign(4 * k, 0.0);
-            c.stages[s].dn_even.assign(4 * k, 0.0);
-            c.stages[s].dn_odd.assign(2 * (k + 1), 0.0);
+            const std::uint32_t down_k = stages_[s].down_k;
+            c.stages[s].dn_even.assign(4 * down_k, 0.0);
+            c.stages[s].dn_odd.assign(2 * (down_k + 1), 0.0);
         }
         c.bufs.assign(s_count + 1, {});
         for (std::uint32_t s = 0; s <= s_count; ++s) {
@@ -162,8 +191,8 @@ void Oversampler::down(std::uint32_t ch, float* out, std::uint32_t frames) noexc
     for (std::size_t si = s_count; si-- > 0;) {
         const Stage& st = stages_[si];
         ChannelStage& cs = c.stages[si];
-        const std::uint32_t len = 2 * st.k;
-        const std::uint32_t olen = st.k + 1;
+        const std::uint32_t len = 2 * st.down_k;
+        const std::uint32_t olen = st.down_k + 1;
         double* dst = c.bufs[si].data();
         n /= 2;
         for (std::uint32_t i = 0; i < n; ++i) {
@@ -173,8 +202,8 @@ void Oversampler::down(std::uint32_t ch, float* out, std::uint32_t frames) noexc
             const std::uint32_t op = cs.dn_opos;
             cs.dn_odd[op] = cs.dn_odd[op + olen] = cur[2 * i + 1];
             const double* e = &cs.dn_even[cs.dn_pos];
-            const double acc = folded_dot(st.even.data(), e, st.k);
-            dst[i] = acc + 0.5 * cs.dn_odd[op + st.k];
+            const double acc = folded_dot(st.down_even.data(), e, st.down_k);
+            dst[i] = acc + 0.5 * cs.dn_odd[op + st.down_k];
         }
         cur = dst;
     }

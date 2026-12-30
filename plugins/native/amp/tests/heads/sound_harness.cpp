@@ -90,12 +90,14 @@ std::vector<float> play(const Mode& m, HeadQuality q, double gain, std::vector<f
 
 void aliasing(const Mode& m) {
     for (HeadQuality q : {HeadQuality::Eco, HeadQuality::Standard})
-        for (std::uint32_t bin : {851u, 3415u}) {  // 1246 and 5002 Hz
-            const double db = alias_dbc(play(m, q, 0.5, sine(bin, -18.0)), bin);
-            check(db <= -70.0, std::string(m.name) + (q == HeadQuality::Eco ? " eco, " : " standard, ") +
-                                   std::to_string(static_cast<int>(bin * kFs / kFft)) + " Hz: aliasing, dBc",
-                  db, -70.0);
-        }
+        for (const double gain : q == HeadQuality::Eco ? m.eco_gains : m.alias_gains)
+            for (std::uint32_t bin : {851u, 3415u}) {  // 1246 and 5002 Hz
+                const double db = alias_dbc(play(m, q, gain, sine(bin, -18.0)), bin);
+                check(db <= -70.0, std::string(m.name) + (q == HeadQuality::Eco ? " eco" : " standard") + ", gain " +
+                                       std::to_string(static_cast<int>(gain * 10.0 + 0.5)) + ", " +
+                                       std::to_string(static_cast<int>(bin * kFs / kFft)) + " Hz: aliasing, dBc",
+                      db, -70.0);
+            }
 }
 
 // A clean channel at a low Gain gives back most of 24 dB; a driven one less,
@@ -165,6 +167,7 @@ void tail(const Mode& m) {
 int run(const std::vector<Mode>& modes) {
     for (const Mode& m : modes) {
         aliasing(m);
+        if (m.alias_only) continue;
         follows_the_playing(m);
         not_fizzy(m);
         hum_margin(m);

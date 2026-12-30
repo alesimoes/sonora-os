@@ -39,6 +39,15 @@ struct CascadeChannel {
     // from its top to its wiper lets treble past a pot turned down: with the
     // wiper at share `a` of the track, (a + sT) / (1 + sT), T = R C a (1 - a).
     double gain_cap_f = 0.0;  // 0: none
+    // What the Bright switch lifts past the Gain pot at 0 (none at 10), over
+    // the signal: 2.5 is +11 dB of treble.
+    double bright_max = 2.5;
+    // For a channel whose clipping aliases at the engine's 4x (2x at 96 kHz):
+    // the factor is this many times higher, and `up_share` of the first
+    // half-band's up-sampling taps stay there, the rest sharpening the
+    // decimator (oversampling.h). The latency is that of 1 and 1.
+    std::uint32_t oversample = 1;  // 1, 2 or 4
+    double up_share = 1.0;
     // And the series network ahead of it: `lift_floor` of the signal at DC,
     // all of it well above `lift_hz`, where the series capacitor takes over.
     double lift_hz = 0.0, lift_floor = 1.0;  // floor 1: none

@@ -81,10 +81,16 @@ std::vector<double> signature(const HeadSpec& h) {
         const amp::CascadeChannel& c = h.cascade.voicing;
         for (std::uint32_t i = 0; i < c.stages; ++i) {
             const amp::StageSpec& t = c.stage[i];
-            s.insert(s.end(), {t.r_cathode, t.high_pass_hz, t.low_pass_hz, t.divider});
+            s.insert(s.end(), {t.supply_v, t.r_plate, t.r_cathode, double(t.bypassed), t.r_source, t.high_pass_hz,
+                               t.low_pass_hz, t.divider});
         }
+        const dsp::ToneStackCircuit& k = c.stack;
+        s.insert(s.end(), {k.r_treble, k.r_bass, k.r_mid, k.r_slope, k.c_treble, k.c_bass, k.c_mid});
         s.insert(s.end(), {double(c.stages), double(c.stack_after), double(c.gain_after), double(c.gain2_after),
-                           double(c.jumpered), c.gain_at_noon, c.drive_at_noon, c.body_db, c.scoop_db,
+                           double(c.jumpered), c.gain_cap_f, c.bright_max, double(c.oversample), c.up_share,
+                           c.lift_hz, c.lift_floor, c.snub_hz, c.body_hz, c.scoop_hz, c.presence_hz, c.depth_hz,
+                           double(c.knobs.gain2), double(c.knobs.middle), double(c.knobs.treble),
+                           double(c.knobs.depth), double(c.knobs.cut), double(c.knobs.bright), c.gain_at_noon, c.drive_at_noon, c.body_db, c.scoop_db,
                            c.presence_step_db, c.depth_step_db, c.output_ohms, c.power.device.mu, c.power.supply_v,
                            c.power.bias_v, c.power.r_plate_to_plate, c.power.sag, double(c.knobs.gain),
                            double(c.knobs.master), double(c.knobs.bass), double(c.knobs.presence)});

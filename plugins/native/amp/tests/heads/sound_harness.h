@@ -19,6 +19,9 @@ struct Mode {
     HeadSwitches s;
     bool clean;
     double hum_bar;  // the margin of the solved circuit (origin/main), dB
+    std::vector<double> alias_gains = {0.5};  // Gain positions the aliasing bar is held at, Standard
+    std::vector<double> eco_gains = {0.5};    // and in Eco
+    bool alias_only = false;
 };
 
 inline HeadSwitches sw(std::uint32_t channel, bool crunch = false, bool cascade = false, bool boost = false) {

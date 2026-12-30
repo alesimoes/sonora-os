@@ -150,8 +150,10 @@ int balance() {
 int main() {
     using namespace sonora::native::suites::head_sound;
     const int sound = run({
-        {"forge lead", 6, sw(0, false, false, true), false, 0.0},
-        {"forge rhythm", 6, sw(1), true, 25.9},
+        // Eco plays at 4x: its bar stops where 4x does (cascade_amp.h).
+        {"forge lead boost", 6, sw(0, false, false, true), false, 0.0, {0.2, 0.5, 1.0}, {0.2, 0.5}},
+        {"forge lead", 6, sw(0), false, 0.0, {0.2, 0.5, 1.0}, {0.2}, true},
+        {"forge rhythm", 6, sw(1), true, 25.9, {0.2, 0.5, 1.0}, {0.2, 0.5}},
     });
     return sound | balance();
 }

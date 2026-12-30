@@ -21,7 +21,6 @@ constexpr double kIronLowHz = 30.0, kIronHighHz = 9e3;
 constexpr double kButterworth = 0.7071067811865476;
 constexpr double kSagSeconds = 0.060;
 constexpr double kBrightHz = 1.5e3;
-constexpr double kBrightMax = 2.5;  // +11 dB of treble past a Gain pot at 0
 constexpr double kBrightSeconds = 0.020;  // a switch thrown while playing
 // The cut control's low-pass, open and fully turned.
 constexpr double kCutOpenHz = 14e3, kCutShutHz = 1.8e3;
@@ -67,13 +66,29 @@ void CascadeAmp::design(const HeadSpec& spec) {
     bright_step_ = 1.0 / (kBrightSeconds * top_rate_);
 }
 
-bool CascadeAmp::prepare(const HeadSpec& spec, double sample_rate, std::uint32_t channels) {
+// The latency is the session rate's alone: a head that asks for a higher
+// factor gets it inside the round trip of the usual one.
+bool CascadeAmp::prepare_oversampler(double sample_rate, std::uint32_t channels, bool full) {
+    const std::uint32_t usual = sample_rate < 60000.0 ? 4 : 2;
+    const std::uint32_t more = full ? v_.oversample : 1;
+    factor_ = usual * more;
+    // At 192 kHz half of the extra is already in the session rate.
+    if (sample_rate >= 120000.0 && more > 1) factor_ /= 2;
+    top_rate_ = sample_rate * factor_;
+    std::uint32_t latency = 0;
+    if (factor_ != usual) {
+        dsp::Oversampler plain;
+        if (!plain.prepare(usual, 1, kChunk)) return false;
+        latency = plain.latency();
+    }
+    return os_.prepare(factor_, channels, kChunk, 0.4535, 100.0, v_.up_share, latency);
+}
+
+bool CascadeAmp::prepare(const HeadSpec& spec, double sample_rate, std::uint32_t channels, bool full) {
     if (!spec.cascade.on || channels < 1 || channels > kMaxChannels) return false;
     v_ = spec.cascade.voicing;
     channels_ = channels;
-    factor_ = sample_rate < 60000.0 ? 4 : 2;
-    top_rate_ = sample_rate * factor_;
-    if (!os_.prepare(factor_, channels, kChunk)) return false;
+    if (!prepare_oversampler(sample_rate, channels, full)) return false;
     Channel& first = ch_[0];
     first = Channel{};
     for (std::uint32_t k = 0; k < v_.stages; ++k) {
@@ -190,7 +205,7 @@ void CascadeAmp::set_knobs(const HeadKnobs& k, bool jump) noexcept SONORA_RT {
     target_.master = v_.drive_at_noon * turned(n.master);
     // The bright capacitor bridges the Gain pot: all of it at 0, none at 10.
     target_.bright = n.bright != kNoKnob && k.pos[n.bright] >= 0.5
-                         ? kBrightMax * (1.0 - (n.gain == kNoKnob ? 0.5 : k.pos[n.gain]))
+                         ? v_.bright_max * (1.0 - (n.gain == kNoKnob ? 0.5 : k.pos[n.gain]))
                          : 0.0;
     target_.cap = target_.cap_pole = 0.0;
     if (v_.gain_cap_f > 0.0 && n.gain != kNoKnob) {
