@@ -106,7 +106,8 @@ points read from a maker's sheet, with source and reading error; no sheet, pictu
 stored. The heads' makers' own cabinets for Bulwark, Forge and Ember were not found: our choice.
 
 ### 6. Proof
-The model at 4x against ngspice, on references committed per head:
+The model against ngspice, on references committed per head. The harmonics row solves at 768 kHz; the
+other rows at 4x of 48 kHz (the eco figure at 2x):
 
 | Check | Tolerance |
 |---|---|
@@ -117,6 +118,27 @@ The model at 4x against ngspice, on references committed per head:
 | Harmonics 2 to 5 above -60 dBc, three gain settings | 0.5 dB |
 | Presence and resonance travel | 0.5 dB; a maker's stated range within 1.5 dB |
 | Volts printed on a drawing | 15 %, a looser one with its reason |
+
+**Which rate is proved (2026-12-30).** For harmonics, the parts list at 768 kHz only. It says nothing
+about the circuit engine's harmonics at 192 kHz, which are up to 1.05 dB off (Apex channel 2) and
+0.99 dB (Brass channel 0), both at gain 10. AS Amp plays no circuit (amendment 3), so no played sound
+rests on this row. Measured on the 362 harmonic points (i7-11800H, GCC -O3), worst error and points
+over 0.5 dB:
+
+| Solver | 192 kHz | 384 kHz | 768 kHz | 1.536 MHz | 3.072 MHz | 6.144 MHz |
+|---|---|---|---|---|---|---|
+| Worst, dB | 1.05 | 0.99 | 0.29 | 0.40 | 0.64 | 0.86 |
+| Over the bar | 6 | 4 | 0 | 0 | 2 | 4 |
+
+- The points that failed converge: from 1.536 MHz up each is within 0.03 dB.
+- ngspice is converged on them: a 0.5 us step (0.125 us on Brass) and a tighter gear run move no
+  harmonic by 0.004 dB. Brass also holds with a 0.4 s settle and a 0.1 s window.
+- **Finer is not better without end.** Chime channel 0 gain 3 H2 (-43 dBc) drifts from -0.02 dB at
+  192 kHz through -0.21 at 768 kHz to -0.63 to -0.84 from 3.072 MHz up, and Forge channel 1 gain 3 H3
+  wanders between -0.60 and +0.16 there. ngspice is converged on Chime's (step, settle, method), and
+  its drift does not move with Newton's tolerances 1000 times tighter, the chain's second pass forced,
+  or a 0.8 s settle. Round-off in the companion matrices at a tiny step would fit; it is not shown.
+  So 768 kHz is a window between the two errors, not a limit reached.
 
 This proves the solution of the parts list. It does not prove that a head sounds like the unit; for
 Bulwark and Ember nothing can, and the help says their values are ours.
@@ -310,6 +332,7 @@ Measured again 2026-12-29 (i7-11800H, GCC -O3), Brass channel 0 and Apex channel
   192 kHz with no filter, still fails there (0.44, 0.53).
 No change to the solver that keeps its cost meets the bar. The choice left is the owner's: remove the
 circuit engine, which AS Amp no longer plays (amendment 3), or change what this row proves.
+(2026-12-30: the row proves the parts list at 768 kHz, bar unchanged; section 6.)
 
 What the chain costs, one amplifier, eco, gain 5, old and new run in turn on a desktop i7-11800H with
 other work on it: 7 % (Chime) to 20 % (Anvil, Apex) more time, Razor 17 %. Single runs strayed by up to

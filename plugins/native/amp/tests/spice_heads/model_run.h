@@ -13,6 +13,10 @@
 namespace sonora::native::suites::amp_heads {
 
 constexpr double kEcoRate = 96000.0, kRate = 192000.0;  // 2x and 4x of 48 kHz
+// The harmonics row proves the parts list at this step, not at a played rate:
+// at kRate the trapezoid is 1.05 dB off where a plate swings 100 V in a sample
+// (ADR-0417 section 6, with what happens above this rate too).
+constexpr double kHarmonicRate = 768000.0;
 
 using Controls = decltype(amp::HeadKnobs{}.pos);
 

@@ -69,18 +69,18 @@ void compare_harmonics(const amp::HeadSpec& h, const Controls& c, const Numbers&
     if (ref.size() != 2 * kHarmonics) return r.fail(what + ": the reference has other points");
     Cascade chain;
     std::string error;
-    if (!chain.prepare(h, h.cells, kRate, c, error)) return r.fail(what + ": " + error);
-    const auto from = static_cast<std::size_t>(std::llround(kSettle * kRate));
-    const auto count = static_cast<std::size_t>(std::llround(kWindow * kRate));
+    if (!chain.prepare(h, h.cells, kHarmonicRate, c, error)) return r.fail(what + ": " + error);
+    const auto from = static_cast<std::size_t>(std::llround(kSettle * kHarmonicRate));
+    const auto count = static_cast<std::size_t>(std::llround(kWindow * kHarmonicRate));
     std::vector<double> y[2] = {std::vector<double>(from + count), std::vector<double>(from + count)};
     for (std::size_t n = 0; n < from + count; ++n) {
         double out[dsp::kMaxOutputs] = {};
-        chain.step(kDriveVolts * std::sin(dsp::kTwoPi * kDriveHz * static_cast<double>(n) / kRate), out);
+        chain.step(kDriveVolts * std::sin(dsp::kTwoPi * kDriveHz * static_cast<double>(n) / kHarmonicRate), out);
         y[0][n] = out[0];
         y[1][n] = out[1];
     }
     for (std::size_t o = 0; o < 2; ++o) {
-        const measure::Harmonics m = measure::sampled_harmonics(y[o], kRate, kDriveHz, from, count);
+        const measure::Harmonics m = measure::sampled_harmonics(y[o], kHarmonicRate, kDriveHz, from, count);
         const double* want = &ref[o * kHarmonics];
         const std::string at = what + ", plate " + std::to_string(o);
         r.check(at + ": H1", std::fabs(level_db(std::abs(m[0])) - level_db(want[0])), kHarmonicDb);
