@@ -64,13 +64,15 @@ private:
         std::array<Stage, kMaxCascadeStages> stage;
         dsp::ToneStack stack;
         OnePole iron_low, iron_high;
-        OnePole bright, cut;
+        OnePole bright, cut, lift;
+        double cap_x = 0.0, cap_y = 0.0;  // the Gain pot's capacitor
         dsp::SvfState snub, body, scoop, presence, depth, resonance, coil;
         dsp::ValveCurve power;
         double sag_env = 0.0;
     };
     struct Drive {
         double gain = 0.0, gain2 = 0.0, master = 0.0, bright = 0.0;
+        double cap = 0.0, cap_pole = 0.0;  // what the capacitor adds, and its high-pass
     };
 
     void design(const HeadSpec& spec);

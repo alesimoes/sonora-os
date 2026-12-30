@@ -13,8 +13,13 @@ using namespace voicing;
 HeadSpec crown_head_voice(const HeadSwitches& s) {
     CascadeChannel c;
     add(c, cascade_stage(2.7e3, 80.0, 10e3, 0.14, 68e3));
-    add(c, cascade_stage(10e3, 100.0, 9e3, 0.12, 470e3, false));
+    // Its coupling corner is where the recording's hum stays under the playing
+    // with the capacitor below letting more through.
+    add(c, cascade_stage(10e3, 130.0, 9e3, 0.12, 470e3, false));
     add(c, cascade_stage(1.5e3, 60.0, 8e3, 0.7));
+    // The printed Gain pot's capacitor: without it a low Gain went dark and
+    // near silent.
+    c.gain_cap_f = 1e-9;
     c.stack = kBritishStack;
     c.stack_after = 2;
     c.gain_at_noon = 1.0;

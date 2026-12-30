@@ -23,6 +23,8 @@ HeadSpec apex_voice(const HeadSwitches& s) {
         c.gain_at_noon = 0.07;
         c.body_db = 0.0;
     }
+    // Only the lead's printed Gain pot has the capacitor across it.
+    if (channel == 2) c.gain_cap_f = 1e-9;
     c.power = big_pentodes(0.06);
     c.drive_at_noon = 0.8;
     c.knobs.gain = knob(channel_knob(HeadKnob::Gain, channel));

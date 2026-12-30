@@ -21,6 +21,8 @@ HeadSpec razor_voice(const HeadSwitches& s) {
         c.gain_at_noon = 0.16;
         c.snub_hz = 4200.0;
     }
+    // The lead pot has its printed capacitor always; the other's is Bright.
+    if (lead) c.gain_cap_f = 1e-9;
     c.power = beam_tetrodes(0.10);
     c.drive_at_noon = 1.0;
     c.presence_hz = 3500.0;

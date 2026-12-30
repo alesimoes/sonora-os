@@ -105,6 +105,11 @@ foreach(head IN ITEMS razor brass crown_head anvil chime forge ember apex)
   target_link_libraries(test_native_amp_sound_${head} PRIVATE sonora_native_amp_head_sound)
   add_test(NAME native_amp_sound_${head} COMMAND test_native_amp_sound_${head})
 endforeach()
+# Level and band balance of a cascade head against its printed circuit.
+add_executable(test_native_amp_balance_anvil tests/heads/balance_anvil.cpp)
+target_include_directories(test_native_amp_balance_anvil PRIVATE src)
+target_link_libraries(test_native_amp_balance_anvil PRIVATE sonora_native_amp sonora_native_cab_model)
+add_test(NAME native_amp_balance_anvil COMMAND test_native_amp_balance_anvil)
 # A head's render through its cabinet, level-matched, to be listened to.
 add_executable(amp-head-render tests/heads/render_head.cpp)
 target_include_directories(amp-head-render PRIVATE src)

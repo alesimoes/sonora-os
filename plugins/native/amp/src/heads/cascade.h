@@ -35,6 +35,13 @@ struct CascadeChannel {
     // The two pots are two channels side by side, the first bright, mixed into
     // the next grid ("jumpered"), not one after the other.
     bool jumpered = false;
+    // What a printed Gain pot has round it (not with `jumpered`). A capacitor
+    // from its top to its wiper lets treble past a pot turned down: with the
+    // wiper at share `a` of the track, (a + sT) / (1 + sT), T = R C a (1 - a).
+    double gain_cap_f = 0.0;  // 0: none
+    // And the series network ahead of it: `lift_floor` of the signal at DC,
+    // all of it well above `lift_hz`, where the series capacitor takes over.
+    double lift_hz = 0.0, lift_floor = 1.0;  // floor 1: none
     dsp::ToneStackCircuit stack;
     double gain_at_noon = 0.2;   // volts per volt of the Gain pot's network at 5
     double drive_at_noon = 1.0;  // volts per volt from the preamp to the power grids, Master at 5
