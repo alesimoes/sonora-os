@@ -1,17 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // Forge as a cascade (ADR-0417 amendment 3).
-// The shape is the printed circuit's (forge.cpp): its valves and their parts,
-// the 1 nF in series with the lead's Gain pot, the Master ahead of the recovery
-// stage, its stack, and on the rhythm channel the partly bypassed cathode. The
-// other figures are fitted so that level and band balance stay near that
-// circuit's renders through the same cabinet; none is a circuit claim.
-//
-// An earlier voicing was a generic high-gain and clean pair: a cold clipper
-// and a bass bell the circuit has not, no series capacitor, other stacks and a
-// fraction of its gain. It was up to 39 LU quieter than the circuit at a low
-// Gain, 6 to 12 dB heavier below 300 Hz and up to 17 dB darker above 6 kHz.
+// The shape and the parts are the printed circuit's (forge.cpp): its valves
+// with their cathode resistors and capacitors, the coupling capacitors the
+// grids charge, the Master ahead of the recovery stage, its stack and the
+// 500 pF the rhythm channel's Bright switch puts across its Gain pot. The
+// figures of the Fitted tables are not circuit claims (voicing_fit.h).
 #include "voicing.h"
+#include "voicing_fit.h"
 
 namespace sonora::native::amp {
 
@@ -25,40 +21,49 @@ dsp::ToneStackCircuit printed_stack(double mid_ohms, bool notch) {
     return {250e3, 250e3, mid_ohms, notch ? 101e3 : 33e3, 270e-12, 100e-9, 47e-9};
 }
 
-void stage(CascadeChannel& c, double r_cathode, double coupling_hz, double plate_hz, double divider,
-           double r_source = 220e3, double r_plate = 100e3) {
-    StageSpec s = cascade_stage(r_cathode, coupling_hz, plate_hz, divider, r_source);
+void stage(CascadeChannel& c, double r_cathode, double cathode_f, double coupling_f, double r_source = 220e3,
+           double r_plate = 100e3) {
+    StageSpec s = cascade_stage(r_cathode, 0.0, 0.0, 0.0, r_source);
     s.r_plate = r_plate;
+    c.cathode_f[c.stages] = cathode_f;
+    c.coupling_f[c.stages] = coupling_f;
     add(c, s);
 }
 
 // V1's halves in parallel: one valve on half the cathode resistor.
-void input_stage(CascadeChannel& c, double coupling_hz, double plate_hz, double divider) {
-    stage(c, 685.0, coupling_hz, plate_hz, divider, 68e3, 47e3);
-}
+void input_stage(CascadeChannel& c) { stage(c, 685.0, 47e-6, 0.0, 68e3, 47e3); }
+
+constexpr Fitted kLead = {{2.0, 259.47, 3.5282, 39.839},
+                          {30840.0, 25494.0, 9234.3, 2277.3},
+                          {0.99928, 0.28609, 0.1754, 0.74304},
+                          0.055076, 0.65593, 278.4, 0.826, 40.984, -0.21644,
+                          250.0, -12.0, 25088.0, 6704.3, 70.145, 12.949, 0.25};
+constexpr Fitted kBoosted = {{2.0, 259.47, 58.733, 3.5282, 39.839},
+                             {30840.0, 25494.0, 48593.0, 9234.3, 2277.3},
+                             {0.99928, 0.28609, 0.012664, 0.1754, 0.74304},
+                             0.055076, 0.65593, 278.4, 0.826, 40.984, -0.21644,
+                             250.0, -12.0, 25088.0, 6704.3, 70.145, 12.949, 0.25};
+constexpr Fitted kRhythm = {{31.819, 31.544, 60.368},
+                            {34163.0, 60000.0, 32324.0},
+                            {1.4271, 0.0074819, 1.6},
+                            5.3408, 0.51837, 5000.0, 0.10447, 52.582, 2.0831,
+                            415.52, -3.7449, 15300.0, 3041.9, 95.828, 0.96895, 0.12262};
 
 // V1, V2, [the boost half of V3], V3 and its follower, V4B. The second stage's
 // coupling is the 1 nF into the 1M pot.
 CascadeChannel lead(bool boost) {
     CascadeChannel c;
-    input_stage(c, 5.9, 28e3, 1.0);
-    stage(c, 1.5e3, 204.0, 28e3, boost ? 0.093 : 0.83);
-    if (boost) stage(c, 1.5e3, 265.0, 27e3, 0.029);
-    stage(c, 1.5e3, 5.0, 3200.0, 0.067);  // the 1 nF to ground on its plate
-    stage(c, 1.5e3, 11.6, 5300.0, 1.0, 20e3);
+    input_stage(c);
+    stage(c, 1.5e3, 22e-6, 1e-9);
+    if (boost) stage(c, 1.5e3, 22e-6, 47e-9);
+    stage(c, 1.5e3, 22e-6, boost ? 22e-9 : 47e-9);
+    stage(c, 1.5e3, 22e-6, 0.0, 220e3);
+    c.stage[c.stages - 1].r_source = 20e3;
     c.stack = printed_stack(50e3, false);
     c.stack_after = c.stages - 2;
-    c.gain_at_noon = 0.0955;
-    c.drive_at_noon = 0.583;
     c.gain2_after = c.stages - 2;  // the Master, ahead of V4B
-    c.body_hz = 62.0;
-    c.body_db = -1.3;
-    c.snub_hz = 8800.0;
-    c.scoop_hz = 328.0;
-    c.scoop_db = -10.0;
-    c.presence_hz = 6900.0;
+    apply(c, boost ? kBoosted : kLead);
     c.presence_step_db = 0.36;
-    c.depth_hz = 60.0;
     c.depth_step_db = 0.44;
     return c;
 }
@@ -66,25 +71,15 @@ CascadeChannel lead(bool boost) {
 // V1, the stack, the Gain pot, V2, the Master, V4B.
 CascadeChannel rhythm(bool notch) {
     CascadeChannel c;
-    input_stage(c, 22.0, 30e3, 0.74);
-    stage(c, 1.5e3, 52.0, 30e3, 0.069);
-    stage(c, 1.5e3, 40.0, 30e3, 1.0, 20e3);
+    input_stage(c);
+    stage(c, 1.5e3, 1e-6, 0.0);
+    stage(c, 1.5e3, 22e-6, 4.7e-9, 20e3);
     c.stack = printed_stack(25e3, notch);
     c.stack_after = 0;
-    c.gain_at_noon = 0.47;
-    c.drive_at_noon = 1.1;
     c.gain2_after = 1;  // the Master, ahead of V4B
-    // The 1 uF on V2's cathode: full gain only well up the band.
-    c.lift_hz = 1120.0;
-    c.lift_floor = 0.16;
-    c.body_hz = 72.0;
-    c.body_db = 2.7;
-    c.snub_hz = 4300.0;
-    c.scoop_hz = 1150.0;
-    c.scoop_db = 5.7;
-    c.presence_hz = 4600.0;
+    c.bright_cap_f = 500e-12;
+    apply(c, kRhythm);
     c.presence_step_db = 0.34;
-    c.depth_hz = 65.0;
     c.depth_step_db = 0.49;
     return c;
 }
@@ -96,12 +91,10 @@ CascadeChannel rhythm(bool notch) {
 HeadSpec forge_voice(const HeadSwitches& s) {
     const bool first = s.channel == 0;
     CascadeChannel c = first ? lead(s.boost) : rhythm(s.notch);
-    c.power = beam_tetrodes(0.08);
-    // Its clipping is the hardest of the heads': -70 dBc of aliasing with the
-    // Gain at 10 needs 16x, which Standard plays (sound_forge.cpp; about 4x
-    // the CPU). The sharper decimator is in both qualities.
-    c.oversample = 4;
-    c.up_share = 0.38;
+    c.power = beam_tetrodes(c.power.sag);
+    // Held to -70 dBc at Gain 2, 5 and 10 in both qualities (the head's sound test).
+    c.oversample = c.eco_oversample = first && s.boost ? 4 : 2;
+    c.up_share = first ? 0.28 : 0.38;
     c.knobs.gain = knob(first ? HeadKnob::Gain : HeadKnob::Gain2);
     // As the second pot, so that it sits where it is printed: before V4B.
     c.knobs.gain2 = knob(first ? HeadKnob::Master : HeadKnob::Master2);
