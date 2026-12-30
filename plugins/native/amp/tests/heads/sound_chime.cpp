@@ -30,8 +30,8 @@ constexpr double kFs = 48000.0;
 constexpr std::uint32_t kVoice = kFirstHead + 4, kFft = 4096;
 constexpr double kBands[][2] = {{120, 300}, {300, 1000}, {1000, 3000}, {3000, 6000}, {6000, 12000}};
 constexpr int kBandCount = 5;
-constexpr double kLevelBar = 3.0;                           // dB either way
-constexpr double kBandBar[kBandCount] = {4, 5, 5, 6, 10};  // dB either way
+constexpr double kLevelBar = 2.0;                           // dB either way
+constexpr double kBandBar[kBandCount] = {3, 3, 3, 4, 4};  // dB either way
 // What the Bright switch adds in each band, against what the print's adds.
 constexpr double kBrightBar = 2.5;  // dB either way
 
@@ -162,6 +162,7 @@ int main() {
     using namespace sonora::native::suites::head_sound;
     const int sound = run({
         {"chime", 4, sw(0), true, 36.5},
+        {"chime bright", 4, sw(0), true, 0.0, true, true},
     });
     const int off = balance() + bright_switch();
     std::printf("%d balance failures\n", off);
