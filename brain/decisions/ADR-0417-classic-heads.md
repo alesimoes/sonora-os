@@ -401,3 +401,33 @@ The price shows where the usual factor is 2x: at 4x with that latency (Forge in 
 It folds far above the audio band; what would fold under 20 kHz is held 55 dB down.
 
 Held by `dsp_oversampling` (both reference factors) and `native_amp_head_latency`.
+
+## Amendment 5 (2026-12-30): the cascade holds the printed parts; -70 dBc everywhere
+
+**Why.** The refits against the circuits left gaps the shared engine could not express.
+Measured first: our circuit solver aliases heavily on a sine at 48 kHz (about -18 dBc on apex
+crunch and lead), but the band balance of its chord renders is within 0.6 dB of a 768 kHz
+render, so the gaps were real. The voicings are now fitted to the 768 kHz render.
+
+**Decision.** `cascade.h` gains, all off by default (a head without them plays bit for bit as
+before): a cathode R // C shelf per stage, its floor solved from the device law; grid blocking
+(the printed coupling capacitor charged by grid current, emptied by the leak); series shelves
+between stages; a Bright-switch capacitor across the Gain pot; the jumpered bright channel's
+pot capacitor and cathode; a fixed Middle resistance; a logarithmic Treble; and Eco's own
+oversampling factor. Resistors and capacitors come from the printed circuit; couplings,
+roll-offs, dividers and the bells stay fitted figures (`voicing_fit.h`).
+
+**Aliasing.** Every cascade head, channel and switch is held to -70 dBc at Gain 2, 5 and 10 in
+both qualities. The sharper decimator where it is enough; otherwise 8x or 16x at 48 kHz, in
+Eco too, because Eco is the default. This replaces amendment 4's Forge rule: the two qualities
+now play the same on every head, and the latency is the usual factor's as before. The cost is
+up to about four times the 4x processing (ADR-0417 section 8: no head met class E before
+either).
+
+**CPU** (Eco, us per 128 samples at 48 kHz mono, head only, this development machine, before to
+after): apex 102/145/148 to 72/387/120, brass 108 (cascade) and 98 to 176 and 139, chime 95 to
+133, forge rhythm/lead/boost 121/128/161 to 174/202/459, ember 135 to 370, crown 116 to 84,
+razor lead/crunch/clean 158/159/159 to 111/108/216.
+
+**Residual.** Ember with its Gain nearly shut stays 9 dB short at 6 to 12 kHz and 4 dB short
+under 300 Hz; brass at Gain 0.3 plays 4 dB under its circuit.
