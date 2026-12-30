@@ -656,6 +656,17 @@ void JackBackend::deactivate() noexcept {
     d.active = false;
 }
 
+void JackBackend::release() noexcept {
+    deactivate();
+    Impl& d = *impl_;
+    if (!d.client) return;
+    jack_client_close(d.client);
+    d.client = nullptr;
+    // The handles died with the client. No callback is left to read them.
+    d.in_ports.clear();
+    d.out_ports.clear();
+}
+
 uint32_t JackBackend::sample_rate() const { return impl_->rate; }
 
 uint32_t JackBackend::buffer_frames() const { return impl_->guard.frames(); }

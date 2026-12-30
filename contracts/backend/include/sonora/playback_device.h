@@ -32,6 +32,33 @@ inline std::string card_of(const std::string& device) {
 // are never a bare word after '@'.
 inline constexpr const char* kFollowSystemOutput = "@system";
 
+// `device` without the server id pipewire-jack appends to a client name that
+// is taken ("WH-1000XM5-320"); unchanged when it ends in none.
+inline std::string without_server_id(const std::string& device) {
+    const std::size_t dash = device.find_last_not_of("0123456789");
+    const bool id = dash != std::string::npos && dash > 0 && dash + 1 < device.size() &&
+                    device[dash] == '-';
+    return id ? device.substr(0, dash) : device;
+}
+
+// What `chosen` is called now: itself while present, and after a reconnect
+// renumbered it, the one device that differs only in the id. Empty when
+// absent, or when two could be it.
+inline std::string present_name(const std::vector<PortInfo>& all, const std::string& chosen) {
+    for (const PortInfo& p : all) {
+        if (p.device == chosen) return chosen;
+    }
+    const std::string base = without_server_id(chosen);
+    if (base == chosen) return {};
+    std::string found;
+    for (const PortInfo& p : all) {
+        if (p.device == found || without_server_id(p.device) != base) continue;
+        if (!found.empty()) return {};
+        found = p.device;
+    }
+    return found;
+}
+
 // Whether the server said which device it plays through by default.
 inline bool has_system_default(const std::vector<PortInfo>& all) {
     for (const PortInfo& p : all) {
@@ -42,7 +69,7 @@ inline bool has_system_default(const std::vector<PortInfo>& all) {
 
 // The ports of `all` (physical playback ports, grouped by device, in channel
 // order) that the outputs connect to, out_1 to the first. In order:
-//  - `preferred`, the operator's choice, when present;
+//  - `preferred`, the operator's choice, when present (present_name());
 //  - the playback half of the USB card `capture_device` names, so a session
 //    recording from the interface also plays through it (not with
 //    kFollowSystemOutput);
@@ -67,7 +94,8 @@ inline std::vector<PortInfo> select_playback(const std::vector<PortInfo>& all,
         return !chosen.empty();
     };
     const bool follow = preferred == kFollowSystemOutput;
-    if (!follow && !preferred.empty() && take(preferred, false)) return chosen;
+    const std::string present = follow ? std::string() : present_name(all, preferred);
+    if (!present.empty() && take(present, false)) return chosen;
     if (!follow && !capture_device.empty()) {
         const std::string card = card_of(capture_device);
         for (const PortInfo& p : all) {

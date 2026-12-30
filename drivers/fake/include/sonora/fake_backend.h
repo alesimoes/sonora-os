@@ -132,6 +132,7 @@ public:
     std::string playback_device() const override;
     bool choose_capture_device(const std::string& device) override;
     void deactivate() noexcept override;
+    void release() noexcept override;
     uint32_t sample_rate() const override;
     uint32_t buffer_frames() const override;
     uint32_t xruns() const override;
@@ -200,6 +201,8 @@ public:
     void set_reported_latency(uint32_t frames);
 
     // --- observing it ---
+    // Whether it is still a client of the fake server: open() until release().
+    bool holds_server() const;
     uint64_t periods() const;        // periods the server ran, refused included
     uint64_t process_calls() const;  // periods that reached process()
     // Periods in which process() left an output unwritten: the contract has

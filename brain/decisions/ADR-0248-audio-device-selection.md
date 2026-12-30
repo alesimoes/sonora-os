@@ -155,3 +155,12 @@ or the server gone) no longer ends an interactive engine:
   the unit does on the appliance.
 
 Unverified on hardware: a real suspend, and a Bluetooth headset under PipeWire.
+
+## Amendment of 2026-12-29: a set-aside stream lets go of the server
+- A retired backend was deactivated but stayed a client, so the next one was renamed
+  "sonora-NNN" by pipewire-jack and whatever connects by name (the phone's `sonora:out_1`) stayed
+  on the dead one. `contracts/backend` gains `release()`: deactivate and give up the server
+  connection, the object staying alive for the any-thread readers. `SwitchableBackend` calls it on
+  every backend it sets aside; JACK closes its client there.
+- A chosen output whose name ends in a server id ("WH-1000XM5-320") is taken for the one device
+  present with the same name and another id. Two such devices are ambiguous and neither is taken.

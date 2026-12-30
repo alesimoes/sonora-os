@@ -161,6 +161,21 @@ selecting it. Ports whose card has no readable sysfs device keep the suffix
 split, after the keyed units. Still unverified on two real interfaces: whether
 Behringer units report a serial (the bus path alone already orders them).
 
+## Client names on the owner's laptop [measured 2026-12-29]
+
+PipeWire 1.6.2, Ubuntu host, `pw-jack` from Python (transient clients, nothing
+linked or changed); not the UMC1820, which was not attached.
+
+- A second client opened under a name already held is renamed
+  `zz-name-probe-353`. Closing and reopening 20 times in a row gave the bare
+  name every time.
+- A Bluetooth headphone's playback ports read `WH-1000XM5-320:playback_FL`:
+  the client part carries a server id. That the id changes on reconnect is
+  inferred from the `-<id>` rule above, not observed.
+- With that headphone as `default.audio.sink`, `jack_get_ports` listed it
+  before the onboard card. One observation of the order
+  `PortInfo::system_default` relies on.
+
 ## Verified by booting the image
 
 Measured 2026-10-11 in QEMU with an emulated `intel-hda` card, via

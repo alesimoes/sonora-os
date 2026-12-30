@@ -48,6 +48,7 @@ public:
     std::string playback_device() const override;
     bool choose_capture_device(const std::string& device) override;
     void deactivate() noexcept override;
+    void release() noexcept override;
 
     uint32_t sample_rate() const override;
     uint32_t buffer_frames() const override;

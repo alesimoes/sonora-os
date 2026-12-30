@@ -138,7 +138,7 @@ void SwitchableBackend::install(std::unique_ptr<backend::AudioBackend> b) {
 void SwitchableBackend::retire() {
     if (!owned_) return;
     current_.store(nullptr, std::memory_order_release);
-    owned_->deactivate();
+    owned_->release();
     retired_.push_back(std::move(owned_));
 }
 
@@ -275,7 +275,10 @@ bool SwitchableBackend::return_to_output() {
     if (pick.empty() || pick.front().device == on) return false;
     // With no choice and no default named by the server, the pick is a guess
     // between devices: no reason to move what already plays.
-    if (pick.front().device != wanted && !backend::has_system_default(all)) return false;
+    if (pick.front().device != backend::present_name(all, wanted) &&
+        !backend::has_system_default(all)) {
+        return false;
+    }
     return owned_->choose_playback_device(wanted);
 }
 

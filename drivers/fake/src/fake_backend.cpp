@@ -669,6 +669,19 @@ void FakeBackend::deactivate() noexcept {
     d.clock.finish(d.xruns.load(std::memory_order_relaxed));
 }
 
+void FakeBackend::release() noexcept {
+    deactivate();
+    std::lock_guard<std::mutex> lock(impl_->control);
+    impl_->open = false;
+    impl_->inputs = 0;
+    impl_->output_links.clear();
+}
+
+bool FakeBackend::holds_server() const {
+    std::lock_guard<std::mutex> lock(impl_->control);
+    return impl_->open;
+}
+
 uint32_t FakeBackend::sample_rate() const { return impl_->rate; }
 
 uint32_t FakeBackend::buffer_frames() const { return impl_->guard.frames(); }

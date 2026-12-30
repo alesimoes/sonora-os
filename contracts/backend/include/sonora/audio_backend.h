@@ -129,6 +129,16 @@ public:
     // running; safe to tear down. Idempotent. The destructor calls it.
     virtual void deactivate() noexcept = 0;
 
+    // For a backend that is set aside but not yet destroyed: deactivates and
+    // gives up what it holds on the audio server, its client name included,
+    // so the next backend gets that name (pipewire-jack renames a second
+    // "sonora" to "sonora-NNN", and whatever connects by name is left on the
+    // dead one). Afterwards only the any-thread readers (sample_rate(),
+    // buffer_frames(), xruns(), clock_discontinuities(), fatal()) and the
+    // destructor are called. Control thread. Idempotent. The default is for a
+    // backend whose deactivate() already gave up everything.
+    virtual void release() noexcept { deactivate(); }
+
     // Fixed from open() for the life of the session; see fatal().
     virtual uint32_t sample_rate() const = 0;
     // The size admitted by the first period; 0 before it.
