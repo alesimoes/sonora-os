@@ -113,11 +113,11 @@ Figures figures(const std::vector<float>& y) {
 int balance() {
     using K = HeadKnob;
     const std::vector<Setting> settings = {
-        {"noon", true, {}, 3.0, {6, 6, 6, 4, 6, 10}},
-        // Gain all but shut: known short of the circuit (voicing_brass.cpp).
-        {"gain 0.3", true, {{K::Gain, 0.3}}, 13.0, {6, 6, 6, 6, 8, 12}},
-        {"gain 3", true, {{K::Gain, 3}}, 4.0, {6, 6, 6, 4, 6, 15}},
-        {"jumpered noon", false, {}, 6.0, {8, 8, 6, 8, 10, 20}},
+        {"noon", true, {}, 2.0, {3, 3, 3, 3, 4, 3}},
+        // Gain all but shut: the level is the furthest figure, 4 dB under.
+        {"gain 0.3", true, {{K::Gain, 0.3}}, 5.0, {3, 3, 3, 3, 3, 3}},
+        {"gain 3", true, {{K::Gain, 3}}, 2.0, {3, 3, 3, 3, 3, 4}},
+        {"jumpered noon", false, {}, 2.0, {3, 3, 3, 3, 4, 3}},
     };
     int failures = 0;
     for (const Setting& c : settings) {
