@@ -94,14 +94,16 @@ double rms_db(const std::vector<float>& y, std::size_t from, std::size_t to) {
 }
 
 void aliasing() {
-    for (std::uint32_t channel : {1u, 2u})
+    for (std::uint32_t channel : {0u, 1u, 2u})
         for (HeadQuality q : {HeadQuality::Eco, HeadQuality::Standard})
-            for (std::uint32_t bin : {851u, 3415u}) {  // 1246 and 5002 Hz
-                const double db = alias_dbc(play(channel, q, 0.5, sine(bin, -18.0)), bin);
-                check(db <= -70.0, "aliasing, channel " + std::to_string(channel) +
-                                       (q == HeadQuality::Eco ? " eco, " : " standard, ") +
-                                       std::to_string(static_cast<int>(bin * kFs / kFft)) + " Hz, dBc", db, -70.0);
-            }
+            for (const double gain : {0.2, 0.5, 1.0})
+                for (std::uint32_t bin : {851u, 3415u}) {  // 1246 and 5002 Hz
+                    const double db = alias_dbc(play(channel, q, gain, sine(bin, -18.0)), bin);
+                    check(db <= -70.0, "aliasing, channel " + std::to_string(channel) +
+                                           (q == HeadQuality::Eco ? " eco, gain " : " standard, gain ") +
+                                           std::to_string(static_cast<int>(gain * 10.0 + 0.5)) + ", " +
+                                           std::to_string(static_cast<int>(bin * kFs / kFft)) + " Hz, dBc", db, -70.0);
+                }
 }
 
 // 24 dB softer in must come out softer: the old cascade gave back 0.3 dB.
