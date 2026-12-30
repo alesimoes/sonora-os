@@ -300,6 +300,17 @@ at 3.072 MHz is within 0.09 dB of these references, so the references and the pa
 384 kHz only Brass still fails (0.98), at 768 kHz none does (worst 0.28). Finer steps in the preamp
 alone are not enough: the inverter's own edge is part of it. The check stays red.
 
+Measured again 2026-12-29 (i7-11800H, GCC -O3), Brass channel 0 and Apex channel 2 at gain 10:
+- The error does not fall steadily with the step, and changes sign (Brass 2nd: +0.56 at 192 kHz, -0.80
+  at 240, +1.09 at 288, +0.14 at 432): where a fixed step lands on an edge decides it. 384 kHz is no
+  safer than 192. From 1.536 MHz up every harmonic is within 0.03.
+- More passes of the chain's load lines, up to 20, leave Brass where it was: not the cause.
+- Part of Brass's plate 0 belongs to sampling at 192 kHz, not to the solver: the 3.072 MHz solution,
+  every 16th sample kept, is 0.28 (2nd) and 0.36 dB (4th) off. So the solver at 768 kHz, sampled at
+  192 kHz with no filter, still fails there (0.44, 0.53).
+No change to the solver that keeps its cost meets the bar. The choice left is the owner's: remove the
+circuit engine, which AS Amp no longer plays (amendment 3), or change what this row proves.
+
 What the chain costs, one amplifier, eco, gain 5, old and new run in turn on a desktop i7-11800H with
 other work on it: 7 % (Chime) to 20 % (Anvil, Apex) more time, Razor 17 %. Single runs strayed by up to
 30 %. The tables of section 8 and below were measured before it.
