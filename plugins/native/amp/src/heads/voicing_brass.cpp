@@ -23,13 +23,13 @@ constexpr double kCathodeF = 0.68e-6, kCouplingF = 22e-9;
 constexpr Fitted kCascaded = {{2.0, 60.854, 6.4522},
                               {60000.0, 59456.0, 2192.3},
                               {0.35417, 0.011575, 1.178},
-                              6.0, 0.32958, 159.14, 0.63859, 700.0, 1.4564,
-                              6390.1, 8.6474, 21278.0, 7793.7, 132.81, 4.4758, 0.01};
+                              5.4, 0.32958, 159.14, 0.63859, 700.0, 1.4564,
+                              6390.1, 8.6474, 21278.0, 7793.7, 132.81, 4.4758};
 constexpr Fitted kJumpered = {{2.0, 390.86},
                               {995.41, 973.42},
                               {0.74319, 0.02143},
                               0.58984, 0.18377, 262.05, 0.35412, 140.81, -9.9962,
-                              971.15, -11.525, 9348.6, 4354.1, 130.96, 20.845, 0.2099};
+                              971.15, -11.525, 9348.6, 4354.1, 130.96, 20.845};
 
 CascadeChannel cascaded() {
     CascadeChannel c;
@@ -43,7 +43,7 @@ CascadeChannel cascaded() {
     c.gain2_after = 1;
     c.stack_after = 2;
     apply(c, kCascaded);
-    c.power = big_pentodes(c.power.sag);
+    c.power = big_pentodes();
     return c;
 }
 
@@ -62,7 +62,7 @@ CascadeChannel jumpered() {
     c.gain_cap_f = 5e-9;
     c.stack_after = 1;
     apply(c, kJumpered);
-    c.power = big_pentodes(c.power.sag);
+    c.power = big_pentodes();
     return c;
 }
 
@@ -76,10 +76,13 @@ HeadSpec brass_voice(const HeadSwitches& s) {
     c.knobs.gain2 = knob(HeadKnob::Gain2);
     tone_bank(c.knobs, 0);
     c.knobs.presence = knob(HeadKnob::Presence);
-    // Held to -70 dBc at Gain 2, 5 and 10 in both qualities (the head's sound test).
-    c.oversample = c.eco_oversample = 2;
+    // Standard holds -70 dBc at Gain and Master 2, 5 and 10 (the head's sound
+    // test); Eco is the usual factor.
+    c.oversample = 2;
     c.up_share = s.cascade ? 0.28 : 0.38;
-    return played(c, brass(s));
+    const HeadSpec printed = brass(s);
+    power_end(c, printed.power, inverter_pair(400.0), 8.85, kLargeCoreHz);
+    return played(c, printed);
 }
 
 }  // namespace sonora::native::amp

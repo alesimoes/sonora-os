@@ -35,17 +35,17 @@ constexpr Fitted kClean = {{18.316, 70.163},
                            {9369.3, 12607.0},
                            {0.24109, 0.25768},
                            0.050011, 0.29134, 962.11, 0.43618, 53.856, 7.4096,
-                           3629.5, -4.3617, 13829.0, 2756.7, 75.169, 71.633, 0.13173};
+                           3629.5, -4.3617, 13829.0, 2756.7, 75.169, 71.633};
 constexpr Fitted kCrunch = {{37.784, 40.349, 111.93, 8.3329},
                             {3203.4, 22885.0, 46679.0, 3205.6},
                             {0.48547, 0.89437, 0.021718, 0.35002},
                             0.21032, 2.0547, 597.9, 0.26563, 296.75, -9.9632,
-                            2887.4, -12.0, 5918.1, 5311.1, 106.68, 90.0, 0.058341};
+                            2887.4, -12.0, 5918.1, 5311.1, 106.68, 90.0};
 constexpr Fitted kLead = {{7.1198, 84.215, 23.442, 2.4517, 17.476},
                           {10141.0, 6471.9, 1636.9, 19285.0, 3922.2},
                           {0.20149, 0.055524, 0.072739, 0.043891, 0.24142},
                           3.4445, 0.044047, 763.79, 0.15414, 99.252, 10.0,
-                          3214.8, -4.4793, 12297.0, 1538.0, 98.197, 8.3592, 0.23458};
+                          3214.8, -4.4793, 12297.0, 1538.0, 98.197, 8.3592};
 
 // V1A, the Gain pot, V6B.
 CascadeChannel clean_channel() {
@@ -96,16 +96,19 @@ CascadeChannel lead_channel() {
 HeadSpec apex_voice(const HeadSwitches& s) {
     const std::uint32_t channel = std::min<std::uint32_t>(s.channel, 2);
     CascadeChannel c = channel == 0 ? clean_channel() : channel == 1 ? crunch_channel() : lead_channel();
-    c.power = beam_tetrodes(c.power.sag);
+    c.power = beam_tetrodes();
     c.knobs.gain = knob(channel_knob(HeadKnob::Gain, channel));
     c.knobs.master = knob(channel_knob(HeadKnob::Master, channel));
     c.knobs.presence = knob(channel_knob(HeadKnob::Presence, channel));
     tone_bank(c.knobs, channel);
     c.knobs.depth = knob(HeadKnob::Depth);
-    // Held to -70 dBc at Gain 2, 5 and 10 in both qualities (the head's sound test).
-    if (channel == 1) c.oversample = c.eco_oversample = 4;  // the crunch clips hardest: 16x
-    if (channel != 0) c.up_share = 0.38;
-    return played(c, apex(s));
+    // Standard holds -70 dBc at Gain and Master 2, 5 and 10 (the head's sound
+    // test); Eco is the usual factor.
+    if (channel == 1) c.oversample = 4;  // the crunch clips hardest: 16x
+    if (channel != 0) c.up_share = channel == 1 ? 0.28 : 0.38;
+    const HeadSpec printed = apex(s);
+    power_end(c, printed.power, inverter_pair(400.0), 4.55, kLargeCoreHz);
+    return played(c, printed);
 }
 
 }  // namespace sonora::native::amp

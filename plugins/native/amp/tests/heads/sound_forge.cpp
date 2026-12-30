@@ -152,10 +152,10 @@ int main() {
     HeadSwitches notch = sw(1);
     notch.notch = true;
     const int sound = run({
-        {"forge lead boost", 6, sw(0, false, false, true), false, 0.0},
-        {"forge lead", 6, sw(0), false, 0.0, true},
-        {"forge rhythm", 6, sw(1), true, 25.9},
-        {"forge rhythm bright", 6, sw(1), true, 0.0, true, true},
+        {"forge lead boost", 6, sw(0, false, false, true), false, 0.0, false, false, {0.2, 0.5}},
+        {"forge lead", 6, sw(0), false, 0.0, true, false, {0.2}},
+        {"forge rhythm", 6, sw(1), true, 25.9, false, false, {0.2, 0.5}},
+        {"forge rhythm bright", 6, sw(1), true, 0.0, true, true, {}},
         {"forge rhythm notch", 6, notch, true, 0.0, true},
     });
     return sound | balance();

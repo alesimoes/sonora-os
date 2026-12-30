@@ -36,18 +36,18 @@ void input_stage(CascadeChannel& c) { stage(c, 685.0, 47e-6, 0.0, 68e3, 47e3); }
 constexpr Fitted kLead = {{2.0, 259.47, 3.5282, 39.839},
                           {30840.0, 25494.0, 9234.3, 2277.3},
                           {0.99928, 0.28609, 0.1754, 0.74304},
-                          0.055076, 0.65593, 278.4, 0.826, 40.984, -0.21644,
-                          250.0, -12.0, 25088.0, 6704.3, 70.145, 12.949, 0.25};
+                          0.054, 0.645, 278.4, 0.826, 40.984, -0.21644,
+                          250.0, -12.0, 25088.0, 6704.3, 70.145, 12.949};
 constexpr Fitted kBoosted = {{2.0, 259.47, 58.733, 3.5282, 39.839},
                              {30840.0, 25494.0, 48593.0, 9234.3, 2277.3},
                              {0.99928, 0.28609, 0.012664, 0.1754, 0.74304},
                              0.055076, 0.65593, 278.4, 0.826, 40.984, -0.21644,
-                             250.0, -12.0, 25088.0, 6704.3, 70.145, 12.949, 0.25};
+                             250.0, -12.0, 25088.0, 6704.3, 70.145, 12.949};
 constexpr Fitted kRhythm = {{31.819, 31.544, 60.368},
                             {34163.0, 60000.0, 32324.0},
                             {1.4271, 0.0074819, 1.6},
                             5.3408, 0.51837, 5000.0, 0.10447, 52.582, 2.0831,
-                            415.52, -3.7449, 15300.0, 3041.9, 95.828, 0.96895, 0.12262};
+                            415.52, -3.7449, 15300.0, 3041.9, 95.828, 0.96895};
 
 // V1, V2, [the boost half of V3], V3 and its follower, V4B. The second stage's
 // coupling is the 1 nF into the 1M pot.
@@ -91,10 +91,11 @@ CascadeChannel rhythm(bool notch) {
 HeadSpec forge_voice(const HeadSwitches& s) {
     const bool first = s.channel == 0;
     CascadeChannel c = first ? lead(s.boost) : rhythm(s.notch);
-    c.power = beam_tetrodes(c.power.sag);
-    // Held to -70 dBc at Gain 2, 5 and 10 in both qualities (the head's sound test).
-    c.oversample = c.eco_oversample = first && s.boost ? 4 : 2;
-    c.up_share = first ? 0.28 : 0.38;
+    c.power = beam_tetrodes();
+    // Standard holds -70 dBc at Gain and Master 2, 5 and 10 (the head's sound
+    // test); Eco is the usual factor.
+    c.oversample = first && !s.boost ? 2 : 4;
+    c.up_share = first && !s.boost ? 0.18 : 0.2;
     c.knobs.gain = knob(first ? HeadKnob::Gain : HeadKnob::Gain2);
     // As the second pot, so that it sits where it is printed: before V4B.
     c.knobs.gain2 = knob(first ? HeadKnob::Master : HeadKnob::Master2);
@@ -102,7 +103,12 @@ HeadSpec forge_voice(const HeadSwitches& s) {
     tone_bank(c.knobs, first ? 0 : 1);
     c.knobs.presence = knob(HeadKnob::Presence);
     c.knobs.depth = knob(HeadKnob::Depth);
-    return played(c, forge(s));
+    const HeadSpec printed = forge(s);
+    InverterSpec pi = inverter_pair(380.0);
+    pi.r_bias = 680.0;
+    pi.r_tail = 13.6e3;
+    power_end(c, printed.power, pi, 4.84, kLargeCoreHz);
+    return played(c, printed);
 }
 
 }  // namespace sonora::native::amp

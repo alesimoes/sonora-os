@@ -153,9 +153,9 @@ int balance() {
 int main() {
     using namespace sonora::native::suites::head_sound;
     const int sound = run({
-        {"apex clean", 8, sw(0), true, 44.4},
-        {"apex crunch", 8, sw(1), false, 8.2},
-        {"apex lead", 8, sw(2), false, 2.8},
+        {"apex clean", 8, sw(0), true, 44.4, false, false, {0.2, 0.5, 1.0}},
+        {"apex crunch", 8, sw(1), false, 8.2, false, false, {0.2, 0.5, 1.0}},
+        {"apex lead", 8, sw(2), false, 2.8, false, false, {0.2, 0.5, 1.0}},
     });
     return sound | balance();
 }

@@ -19,8 +19,8 @@ namespace {
 constexpr Fitted kFitted = {{41.586, 225.06, 168.91, 4.0776},
                             {4390.5, 30000.0, 6013.4, 2809.3},
                             {0.83609, 0.93848, 0.70092, 0.99357},
-                            0.038892, 0.10641, 142.76, 0.17726, 120.31, 5.8482,
-                            1588.5, 8.4897, 16668.0, 2930.4, 108.74, 90.0, 0.03227};
+                            0.038892, 0.0956, 142.76, 0.17726, 120.31, 5.8482,
+                            1588.5, 8.4897, 16668.0, 2930.4, 108.74, 90.0};
 
 }  // namespace
 
@@ -41,15 +41,23 @@ HeadSpec ember_voice(const HeadSwitches& s) {
     c.stack = {250e3, 1e6, 25e3, 33e3, 500e-12, 22e-9, 22e-9};
     c.stack_after = 3;
     apply(c, kFitted);
-    c.power = small_pentodes(c.power.sag);
+    c.power = small_pentodes();
     if (s.half_power) c.power.supply_v = 250.0;
-    // Held to -70 dBc at Gain 2, 5 and 10 in both qualities (the head's sound test).
-    c.oversample = c.eco_oversample = 4;
-    c.up_share = 0.38;
+    // Standard holds -70 dBc at Gain and Master 2, 5 and 10 (the head's sound
+    // test); Eco is the usual factor.
+    c.oversample = 2;
+    c.up_share = 0.2;
     c.knobs.gain = knob(HeadKnob::Gain);
     c.knobs.master = knob(HeadKnob::Master);
     tone_bank(c.knobs, 0);
-    return played(c, ember(s));
+    const HeadSpec printed = ember(s);
+    power_end(c, printed.power, long_tail_47k(280.0), 70.3, kSmallCoreHz);
+    // No bias shift here (ADR-0417 amendment 6): with this model's blocking and
+    // cathode shift the head, Gain nearly shut, is 6 dB further from its
+    // circuit's treble at 6 to 12 kHz, and the circuit has both parts.
+    c.parts.coupling_f = 0.0;
+    c.parts.cathode_ohms = 0.0;
+    return played(c, printed);
 }
 
 }  // namespace sonora::native::amp

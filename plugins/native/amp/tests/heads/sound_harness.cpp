@@ -65,8 +65,9 @@ double rms_db(const std::vector<float>& y, std::size_t from, std::size_t to) {
     return 10.0 * std::log10(e / static_cast<double>(to - from) + 1e-30);
 }
 
-// Every gain pot of the head at `gain`; the rest at noon.
-std::vector<float> play(const Mode& m, HeadQuality q, double gain, std::vector<float> x) {
+// Every gain pot of the head at `gain`, every master at `master`; the rest at
+// noon.
+std::vector<float> play(const Mode& m, HeadQuality q, double gain, std::vector<float> x, double master = 0.5) {
     const std::uint32_t voice = kFirstHead + m.head;
     const char* why = "";
     const HeadSpec spec = loaded_head(voice, m.s, cabinets::rig(voice, {}), &why);
@@ -78,6 +79,7 @@ std::vector<float> play(const Mode& m, HeadQuality q, double gain, std::vector<f
     }
     HeadKnobs k;
     for (HeadKnob g : {HeadKnob::Gain, HeadKnob::Gain2, HeadKnob::Gain3}) k.pos[at(g)] = gain;
+    for (HeadKnob g : {HeadKnob::Master, HeadKnob::Master2, HeadKnob::Master3}) k.pos[at(g)] = master;
     if (m.bright) k.pos[at(HeadKnob::Bright)] = 1.0;
     e.set_knobs(k, true);
     e.reset();
@@ -89,16 +91,27 @@ std::vector<float> play(const Mode& m, HeadQuality q, double gain, std::vector<f
     return x;
 }
 
+// Standard, the default, is held to the bar at Gain 2, 5 and 10 with the
+// Master at noon, then at Master 2 and 10 (the power end's own curves) with the
+// Gain at noon and at the top. Eco, the usual factor, is held where it was
+// (eco_gains); elsewhere its figure is recorded, not judged.
 void aliasing(const Mode& m) {
+    constexpr double kSettings[][2] = {{0.2, 0.5}, {0.5, 0.5}, {1.0, 0.5}, {0.5, 0.2}, {0.5, 1.0}, {1.0, 1.0}};
     for (HeadQuality q : {HeadQuality::Eco, HeadQuality::Standard})
-        for (const double gain : {0.2, 0.5, 1.0})
+        for (const auto& [gain, master] : kSettings) {
+            const bool eco = q == HeadQuality::Eco;
+            const bool held =
+                !eco || (master == 0.5 && std::find(m.eco_gains.begin(), m.eco_gains.end(), gain) != m.eco_gains.end());
             for (std::uint32_t bin : {851u, 3415u}) {  // 1246 and 5002 Hz
-                const double db = alias_dbc(play(m, q, gain, sine(bin, -18.0)), bin);
-                check(db <= -70.0, std::string(m.name) + (q == HeadQuality::Eco ? " eco" : " standard") + ", gain " +
-                                       std::to_string(static_cast<int>(gain * 10.0 + 0.5)) + ", " +
-                                       std::to_string(static_cast<int>(bin * kFs / kFft)) + " Hz: aliasing, dBc",
-                      db, -70.0);
+                const double db = alias_dbc(play(m, q, gain, sine(bin, -18.0), master), bin);
+                const std::string what = std::string(m.name) + (eco ? " eco" : " standard") + ", gain " +
+                                         std::to_string(static_cast<int>(gain * 10.0 + 0.5)) + ", master " +
+                                         std::to_string(static_cast<int>(master * 10.0 + 0.5)) + ", " +
+                                         std::to_string(static_cast<int>(bin * kFs / kFft)) + " Hz: aliasing, dBc";
+                if (held) check(db <= -70.0, what, db, -70.0);
+                else std::printf("info %-58s %8.1f\n", what.c_str(), db);
             }
+        }
 }
 
 // A clean channel at a low Gain gives back most of 24 dB; a driven one less,

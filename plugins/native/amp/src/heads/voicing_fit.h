@@ -21,7 +21,7 @@ struct Fitted {
     double lift_hz, lift_floor;  // floor 1: none
     double body_hz, body_db;
     double scoop_hz, scoop_db;
-    double snub_hz, presence_hz, depth_hz, output_ohms, sag;
+    double snub_hz, presence_hz, depth_hz, output_ohms;
 };
 
 // The stages must be there already (cathodes, plate loads, grid resistors).
@@ -43,7 +43,6 @@ inline void apply(CascadeChannel& c, const Fitted& f) {
     c.presence_hz = f.presence_hz;
     c.depth_hz = f.depth_hz;
     c.output_ohms = f.output_ohms;
-    c.power.sag = f.sag;
 }
 
 }  // namespace sonora::native::amp::voicing

@@ -162,7 +162,7 @@ int main() {
     using namespace sonora::native::suites::head_sound;
     const int sound = run({
         {"chime", 4, sw(0), true, 36.5},
-        {"chime bright", 4, sw(0), true, 0.0, true, true},
+        {"chime bright", 4, sw(0), true, 0.0, true, true, {}},
     });
     const int off = balance() + bright_switch();
     std::printf("%d balance failures\n", off);

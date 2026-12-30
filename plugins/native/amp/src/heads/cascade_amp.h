@@ -4,23 +4,17 @@
 //
 //   gate, TIGHT --> 4x up (2x above 60 kHz); a head may ask for more in Standard
 //     --> [high-pass, valve curve, low-pass] per stage, stack, GAIN
-//     --> snubber, body --> MASTER --> PRESENCE, DEPTH --> push-pull pair
-//     --> output transformer --> the speaker's impedance on the amplifier
+//     --> snubber, body --> MASTER --> PRESENCE, DEPTH --> power_amp.h:
+//     inverter, grids, push-pull pair and supply, transformer, speaker
 //   --> down --> level
 //
 // Why not the circuit solver of head_engine.cpp: at its 2x a high-gain
 // cascade aliased at -17 dB, and 4x, at twice the cost, bought 5 dB. Curves
 // with first-order antiderivative anti-aliasing (Parker et al., DAFx-16,
-// adaa.h) cost a fraction of a solved sample. 4x is enough for most heads. A
-// hard-clipping one (Forge) needs 16x, which it gets in Standard: at 4x its
-// 5 kHz harmonics past 96 kHz fold back at -48 dBc with the Gain at 10, at 8x
-// -67, at 16x -90. 16x is over class E (ADR-0011 3.5), so Eco stays at 4x.
-// What lands just above Nyquist needs, in both, the sharper decimator of
-// CascadeChannel::up_share.
-//
-// The speaker loads a tube amplifier: with an output resistance Ro about the
-// nominal impedance, the voltage follows |Z| / (|Z| + Ro), a bell at the
-// resonance and a rise with the coil's inductance (cab_load.h's Z).
+// adaa.h) cost a fraction of a solved sample. Eco runs every head at 4x (2x
+// from 88.2 kHz); Standard runs what the head needs to hold -70 dBc, up to 16x
+// (CascadeChannel::oversample). What lands just above Nyquist needs, in both,
+// the sharper decimator of CascadeChannel::up_share.
 //
 // Latency depends on the rate alone, never on a head, a switch or the quality
 // (oversampling.h, `latency`).
@@ -31,6 +25,7 @@
 
 #include "../voice_input.h"
 #include "heads.h"
+#include "power_amp.h"
 #include "sonora/dsp/adaa.h"
 #include "sonora/dsp/biquad.h"
 #include "sonora/dsp/oversampling.h"
@@ -81,14 +76,12 @@ private:
     struct Channel {
         std::array<Stage, kMaxCascadeStages> stage;
         dsp::ToneStack stack;
-        OnePole iron_low, iron_high;
         OnePole bright, cut, lift;
         double cap_x = 0.0, cap_y = 0.0;  // the Gain pot's capacitor
         double bcap_x = 0.0, bcap_y = 0.0;  // and the Bright switch's
         OnePole jumper;                     // the bright channel's cathode
-        dsp::SvfState snub, body, scoop, presence, depth, resonance, coil;
-        dsp::ValveCurve power;
-        double sag_env = 0.0;
+        dsp::SvfState snub, body, scoop, presence, depth;
+        PowerAmp power;
     };
     struct Drive {
         double gain = 0.0, gain2 = 0.0, master = 0.0, bright = 0.0;
@@ -99,7 +92,7 @@ private:
     bool prepare_oversampler(double sample_rate, std::uint32_t channels, bool full);
     bool build_stage(std::uint32_t k, Stage* stage) const;
     bool cathode_shelf(const StageSpec& s, double farads, double& floor, OnePole& filter) const;
-    void design(const HeadSpec& spec);
+    void design();
     void calibrate(double sample_rate);
     double tick(Channel& ch, double x, const Drive& d) noexcept SONORA_RT;
     void set_tone(const HeadKnobs& k, bool jump) noexcept SONORA_RT;
@@ -109,13 +102,13 @@ private:
 
     CascadeChannel v_;
     std::uint32_t channels_ = 0, factor_ = 1, latency_ = 0;
-    double top_rate_ = 0.0, level_ = 1.0, sag_step_ = 0.0, sag_depth_ = 0.0;
+    double top_rate_ = 0.0, level_ = 1.0;
     double jumper_floor_ = 1.0;
     // Both inputs the same bits since reset(): one channel plays for both.
     bool mono_ = true;
     Drive now_, target_;
     HeadKnobs knobs_;
-    dsp::SvfState::Derived snub_, body_, scoop_, resonance_, coil_;
+    dsp::SvfState::Derived snub_, body_, scoop_;
     double cut_pole_ = 0.0, bright_step_ = 0.0;
     dsp::SvfRamp presence_, depth_;
     dsp::Oversampler os_;

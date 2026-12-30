@@ -62,9 +62,10 @@
 // State version 3 (ADR-0417) appends the heads to "voice" (src/heads):
 // cascades of gain stages, one voicing a head (amendment 3). The controls
 // only they have start at "channel". Their switches change the cascade, so
-// they reconfigure as "voice" does. "quality" changes one head only, Forge,
-// which oversamples 16x in Standard and 4x in Eco; a head's latency depends on
-// the rate alone, so a channel change never moves PDC.
+// they reconfigure as "voice" does. "quality": Eco oversamples every head 4x
+// (2x from 88.2 kHz), Standard, the default, as much as the head needs to hold
+// -70 dBc; a head's latency depends on the rate alone, so neither quality nor a
+// channel change moves PDC.
 //
 // A head is a rig: it plays through a cabinet of its own (the parameters from
 // "cab" on; src/heads/head_rig.h), by default the one it is usually met with.

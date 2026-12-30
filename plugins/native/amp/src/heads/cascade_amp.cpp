@@ -7,7 +7,6 @@
 #include <vector>
 
 #include "../valve_curves.h"
-#include "cab_load.h"
 #include "sonora/dsp/math.h"
 
 namespace sonora::native::amp {
@@ -16,11 +15,10 @@ namespace {
 
 // As VoiceEngine and HeadEngine: 0.25 V at the first grid at -18 dBFS.
 const double kVoltsPerFs = 0.25 / dsp::db_to_gain(-18.0);
-constexpr double kPlateVolts = 300.0;
-constexpr double kIronLowHz = 30.0, kIronHighHz = 9e3;
 constexpr double kButterworth = 0.7071067811865476;
-constexpr double kSagSeconds = 0.060;
 constexpr double kBrightHz = 1.5e3;
+// The share of Presence and Depth the open loop takes away (estimated).
+constexpr double kLoopLoss = 0.7;
 constexpr double kBrightSeconds = 0.020;  // a switch thrown while playing
 // The cut control's low-pass, open and fully turned.
 constexpr double kCutOpenHz = 14e3, kCutShutHz = 1.8e3;
@@ -31,21 +29,6 @@ double pole(double hz, double rate) noexcept SONORA_RT { return std::exp(-dsp::k
 // A logarithmic pot, 1 at noon.
 double pot(double position) noexcept SONORA_RT {
     return dsp::tone_stack_log_taper(position) / dsp::tone_stack_log_taper(0.5);
-}
-
-dsp::SvfCoeffs matched(dsp::Shape shape, double hz, double q, double db, double rate) noexcept SONORA_RT {
-    return dsp::to_svf(dsp::design_matched({shape, hz, q, db}, rate));
-}
-
-// What a source of the load's own nominal resistance delivers into it, dB
-// against 400 Hz.
-double on_speaker_db(const dsp::SpeakerLoad& load, double output_ohms, double hz) noexcept {
-    const double ro = output_ohms * load.nominal_ohms.v;
-    const auto share = [&](double f) {
-        const double z = cab::load_ohms(load, f);
-        return z / (z + ro);
-    };
-    return dsp::gain_to_db(share(hz) / share(400.0));
 }
 
 }  // namespace
@@ -87,19 +70,13 @@ bool CascadeAmp::build_stage(std::uint32_t k, Stage* stage) const {
     return true;
 }
 
-void CascadeAmp::design(const HeadSpec& spec) {
+void CascadeAmp::design() {
     const auto fixed = [this](dsp::Shape shape, double hz, double q, double db) {
         return dsp::SvfState::derive(matched(shape, hz, q, db, top_rate_));
     };
     snub_ = fixed(dsp::Shape::LowPass, v_.snub_hz, kButterworth, 0.0);
     body_ = fixed(dsp::Shape::Peak, v_.body_hz, kButterworth, v_.body_db);
     scoop_ = fixed(dsp::Shape::Peak, v_.scoop_hz, 1.0, v_.scoop_db);
-    const dsp::SpeakerLoad& load = spec.power.load;
-    const bool loaded = load.r_coil.v > 0.0;
-    const double res = load.resonance_hz.v > 0.0 ? load.resonance_hz.v : 100.0;
-    const auto on = [&](double hz) { return loaded ? on_speaker_db(load, v_.output_ohms, hz) : 0.0; };
-    resonance_ = fixed(dsp::Shape::Peak, res, 1.0, on(res));
-    coil_ = fixed(dsp::Shape::HighShelf, 2500.0, kButterworth, on(6000.0));
     bright_step_ = 1.0 / (kBrightSeconds * top_rate_);
 }
 
@@ -130,7 +107,7 @@ bool CascadeAmp::prepare(const HeadSpec& spec, double sample_rate, std::uint32_t
     first = Channel{};
     for (std::uint32_t k = 0; k < v_.stages; ++k)
         if (!build_stage(k, &first.stage[k])) return false;
-    if (!build_power_curve(v_.power, &first.power)) return false;
+    if (!first.power.prepare(v_, spec.power.load, top_rate_)) return false;
     first.stack.prepare(top_rate_, v_.stack);
     jumper_floor_ = 1.0;
     if (v_.jumpered && v_.jumper_cathode_f > 0.0) {
@@ -140,14 +117,12 @@ bool CascadeAmp::prepare(const HeadSpec& spec, double sample_rate, std::uint32_t
     }
     first.bright.a = pole(kBrightHz, top_rate_);
     first.lift.a = pole(v_.lift_hz / v_.lift_floor, top_rate_);
-    first.iron_low.a = pole(kIronLowHz, top_rate_);
-    first.iron_high.a = pole(kIronHighHz, top_rate_);
     for (std::uint32_t ch = 1; ch < channels; ++ch) ch_[ch] = first;
-    design(spec);
-    // Each ADAA curve adds half a top-rate sample: three at most, under half a
-    // session sample, which like the filters' own delay is not counted.
+    design();
+    // Each ADAA curve adds half a top-rate sample: seven at most (five valves,
+    // the inverter, the pair), under a session sample at 4x, which like the
+    // filters' own delay is not counted.
     latency_ = os_.latency();
-    sag_step_ = 1.0 - dsp::time_constant_coeff(kSagSeconds, top_rate_);
     input_.prepare(sample_rate);
     calibrate(sample_rate);
     return true;
@@ -196,11 +171,10 @@ void CascadeAmp::clear(Channel& ch) noexcept SONORA_RT {
         ch.stage[k].curve.reset();
     }
     ch.stack.reset();
-    ch.iron_low.z = ch.iron_high.z = ch.bright.z = ch.cut.z = ch.lift.z = ch.jumper.z = 0.0;
+    ch.bright.z = ch.cut.z = ch.lift.z = ch.jumper.z = 0.0;
     ch.cap_x = ch.cap_y = ch.bcap_x = ch.bcap_y = 0.0;
-    for (dsp::SvfState* s : {&ch.snub, &ch.body, &ch.scoop, &ch.presence, &ch.depth, &ch.resonance, &ch.coil}) s->reset();
+    for (dsp::SvfState* s : {&ch.snub, &ch.body, &ch.scoop, &ch.presence, &ch.depth}) s->reset();
     ch.power.reset();
-    ch.sag_env = 0.0;
 }
 
 void CascadeAmp::reset() noexcept SONORA_RT {
@@ -268,7 +242,7 @@ void CascadeAmp::set_knobs(const HeadKnobs& k, bool jump) noexcept SONORA_RT {
         gain_capacitor(v_.bright_cap_f, k.pos[n.gain], target_.bcap, target_.bcap_pole);
     }
     if (jump) now_ = target_;
-    sag_depth_ = v_.power.sag * 0.01 * k.sag;
+    for (std::uint32_t c = 0; c < channels_; ++c) ch_[c].power.set_sag(k.sag);
     knobs_ = k;
 }
 
@@ -301,17 +275,16 @@ double CascadeAmp::tick(Channel& ch, double x, const Drive& d) noexcept SONORA_R
     v = ch.body.tick(body_, v);
     v = ch.scoop.tick(scoop_, v);
     v *= d.master;
-    if (v_.knobs.presence != kNoKnob) v = ch.presence.tick(presence_.next(), v);
-    if (v_.knobs.depth != kNoKnob) v = ch.depth.tick(depth_.next(), v);
+    // Past the clip the loop is open: Presence and Depth do less.
+    const double held = 1.0 - kLoopLoss * ch.power.loop_open();
+    if (v_.knobs.presence != kNoKnob) v += held * (ch.presence.tick(presence_.next(), v) - v);
+    if (v_.knobs.depth != kNoKnob) v += held * (ch.depth.tick(depth_.next(), v) - v);
+    v = ch.power.invert(v);
     if (v_.knobs.cut != kNoKnob) {
         ch.cut.a = cut_pole_;
         v = ch.cut.low(v);
     }
-    const double ratio = 1.0 - sag_depth_ * dsp::clamp(ch.sag_env, 0.0, 1.0);
-    v = ratio * ch.power.process(v / ratio);
-    ch.sag_env += sag_step_ * (std::fabs(v) / kPlateVolts - ch.sag_env);
-    v = ch.iron_high.low(ch.iron_low.high(v)) / kPlateVolts;
-    return ch.coil.tick(coil_, ch.resonance.tick(resonance_, v));
+    return ch.power.output(v);
 }
 
 // The second channel takes up where the shared one is. The state alone: the
@@ -327,8 +300,6 @@ void CascadeAmp::part_channels() noexcept SONORA_RT {
         to.stage[k].shelf = from.stage[k].shelf;
     }
     to.stack = from.stack;
-    to.iron_low = from.iron_low;
-    to.iron_high = from.iron_high;
     to.bright = from.bright;
     to.cut = from.cut;
     to.lift = from.lift;
@@ -342,10 +313,7 @@ void CascadeAmp::part_channels() noexcept SONORA_RT {
     to.scoop = from.scoop;
     to.presence = from.presence;
     to.depth = from.depth;
-    to.resonance = from.resonance;
-    to.coil = from.coil;
     to.power.copy_state(from.power);
-    to.sag_env = from.sag_env;
 }
 
 void CascadeAmp::process(float* const* io, std::uint32_t frames) noexcept SONORA_RT {

@@ -18,7 +18,7 @@ constexpr Fitted kFitted = {{7.9918, 67.27, 64.412},
                             {60000.0, 60000.0, 1358.5},
                             {1.6, 0.49368, 0.25606},
                             0.46455, 2.7366, 3348.5, 0.42324, 106.68, -5.134,
-                            250.0, -5.774, 8138.0, 2849.6, 106.99, 8.4252, 0.10432};
+                            250.0, -5.774, 8138.0, 2849.6, 106.99, 8.4252};
 
 }  // namespace
 
@@ -41,14 +41,18 @@ HeadSpec crown_head_voice(const HeadSwitches& s) {
     c.stack = kBritishStack;
     c.stack_after = 2;
     apply(c, kFitted);
-    c.power = big_pentodes(c.power.sag);
-    // Held to -70 dBc at Gain 2, 5 and 10 in both qualities (the head's sound test).
-    c.up_share = 0.38;
+    c.power = big_pentodes();
+    // Standard holds -70 dBc at Gain and Master 2, 5 and 10 (the head's sound
+    // test); Eco is the usual factor.
+    c.oversample = 2;
+    c.up_share = 0.2;
     c.knobs.gain = knob(HeadKnob::Gain);
     c.knobs.master = knob(HeadKnob::Master);
     tone_bank(c.knobs, 0);
     c.knobs.presence = knob(HeadKnob::Presence);
-    return played(c, crown_head(s));
+    const HeadSpec printed = crown_head(s);
+    power_end(c, printed.power, inverter_pair(350.0), 8.85, kLargeCoreHz);
+    return played(c, printed);
 }
 
 }  // namespace sonora::native::amp

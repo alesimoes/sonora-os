@@ -150,9 +150,9 @@ int main() {
     const int sound = run({
         {"razor clean", 0, sw(0), true, 3.1},
         {"razor crunch", 0, sw(0, true), false, -0.3},
-        {"razor lead", 0, sw(2), false, 0.9},
-        {"razor clean bright", 0, sw(0), true, 0.0, true, true},
-        {"razor crunch bright", 0, sw(0, true), false, 0.0, true, true},
+        {"razor lead", 0, sw(2), false, 0.9, false, false, {0.2, 0.5, 1.0}},
+        {"razor clean bright", 0, sw(0), true, 0.0, true, true, {}},
+        {"razor crunch bright", 0, sw(0, true), false, 0.0, true, true, {}},
     });
     return balance() == 0 && sound == 0 ? 0 : 1;
 }

@@ -39,23 +39,28 @@ HeadSpec anvil_voice(const HeadSwitches& s) {
     c.lift_hz = first ? 80.0 : 1550.0;
     c.lift_floor = first ? 0.088 : 0.128;
     c.gain_cap_f = 1e-9;
+    // Standard holds -70 dBc with the Master up, where the pair clips hardest.
+    c.oversample = 2;
+    c.up_share = 0.2;
     c.scoop_hz = 4000.0;
     c.scoop_db = 3.6;
     c.presence_hz = 1900.0;
     c.presence_step_db = first ? 1.3 : 0.5;
-    c.power = s.pentodes ? big_pentodes(0.10) : beam_tetrodes(0.10);
-    if (s.tube_rectifier) {
-        c.power.sag = 0.24;
-        c.power.supply_v -= 40.0;
-    }
-    c.drive_at_noon = 2.66 * (s.pentodes ? 0.85 : 1.0);
+    c.power = s.pentodes ? big_pentodes() : beam_tetrodes();
+    if (s.tube_rectifier) c.power.supply_v -= 40.0;
+    c.drive_at_noon = 2.52 * (s.pentodes ? 0.85 : 1.0);
     // Loop open: the speaker shapes it.
     c.output_ohms = s.modern ? 4.0 : 1.0;
     c.knobs.gain = knob(channel_knob(HeadKnob::Gain, bank));
     c.knobs.master = knob(channel_knob(HeadKnob::Master, bank));
     c.knobs.presence = knob(channel_knob(HeadKnob::Presence, bank));
     tone_bank(c.knobs, bank);
-    return played(c, anvil(s));
+    const HeadSpec printed = anvil(s);
+    // 82k and 90k as printed.
+    InverterSpec pi = inverter_pair(422.0);
+    pi.r_b = 90e3;
+    power_end(c, printed.power, pi, 4.84, kLargeCoreHz);
+    return played(c, printed);
 }
 
 }  // namespace sonora::native::amp

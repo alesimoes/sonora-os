@@ -69,7 +69,11 @@ HeadSpec bulwark(const HeadSwitches& s) {
     // Two beam tetrodes a side of a 2.2k transformer are one of twice the load:
     // half power takes one a side out, and each then sees 2.2k.
     const dsp::PowerTube tube = dsp::tube_kt88();
-    c.power = {tube.device, 480.0, -53.0, s.half_power ? 2200.0 : 4400.0, 0.10};
+    c.power = {tube.device, 480.0, -53.0, s.half_power ? 2200.0 : 4400.0, 0.0};
+    // Our own power end: the usual long-tailed pair, 47n into 220k grids, a
+    // silicon supply and a 100 W transformer (every value assumed).
+    c.parts = {true, {400.0}, 46.5e3, 47e-9, 220e3, s.half_power ? 1.0 : 2.0, 80.0, 200e-6, 1e3, 0.0, 0.0,
+               0.012, 0.0, 4.55, 40.0};
     // Rhythm's tone knobs are lead's too.
     const std::uint32_t bank = channel == 0 ? 0 : 1;
     c.knobs.gain = at(channel_knob(HeadKnob::Gain, channel));
@@ -79,9 +83,10 @@ HeadSpec bulwark(const HeadSwitches& s) {
     c.knobs.treble = at(channel_knob(HeadKnob::Treble, bank));
     c.knobs.presence = at(HeadKnob::Presence);
     c.knobs.depth = at(HeadKnob::Depth);
-    // The sharper decimator: the clean channel folded back at -49 dBc with the
-    // Gain at 10 (-71 with it), at no cost in processing or latency.
-    c.up_share = 0.38;
+    // Standard holds -70 dBc with the Master up: the clean channel needs 16x,
+    // and the sharper decimator.
+    c.oversample = channel == 0 ? 4 : 2;
+    c.up_share = 0.2;
     HeadSpec h;
     h.cascade = {true, c};
     h.power.load.nominal_ohms = dsp::assumed(16);

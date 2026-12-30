@@ -8,6 +8,7 @@
 
 #include <cstdint>
 
+#include "../valve_curves.h"
 #include "../voice_spec.h"
 #include "sonora/dsp/tone_stack.h"
 
@@ -16,6 +17,23 @@ namespace sonora::native::amp {
 constexpr std::uint32_t kMaxCascadeStages = 5;
 constexpr std::uint32_t kNoStage = kMaxCascadeStages;
 constexpr std::uint8_t kNoKnob = 255;
+
+// What the power end does beyond its static load line (power_amp.h), from the
+// head's printed circuit and its transformer. `on` false: the load line alone.
+struct CascadePower {
+    bool on = false;
+    InverterSpec inverter;
+    double grid_r = 0.0, coupling_f = 0.0, leak_ohms = 0.0;  // coupling 0: no blocking
+    double pairs = 1.0;  // push-pull pairs; r_plate_to_plate is one pair's
+    double rail_ohms = 0.0, reservoir_f = 0.0, screen_ohms = 0.0;  // screen: per valve
+    double cathode_ohms = 0.0, cathode_f = 0.0;  // 0: fixed bias
+    // What a valve's screen current rises by at full drive, averaged, A.
+    double screen_full_a = 0.0;
+    // And a cathode-biased pair's current rise at full drive, averaged, A.
+    double cathode_full_a = 0.0;
+    double primary_h = 0.0;     // 0: a 30 Hz corner, no core
+    double saturation_hz = 0.0;  // where a full-power sine reaches the core's knee
+};
 
 // The HeadKnob (head_spec.h) each control of a channel is; kNoKnob: the panel
 // has none and the engine does not read it.
@@ -88,7 +106,8 @@ struct CascadeChannel {
     double scoop_hz = 500.0, scoop_db = 0.0;  // another, for a notch switch
     double presence_hz = 3000.0, presence_step_db = 0.6;  // per division from noon
     double depth_hz = 110.0, depth_step_db = 1.0;
-    PowerSpec power = {};  // sag: the share of the drive the supply loses at full swing, SAG at 100 %
+    PowerSpec power = {};  // sag is not read: the supply's drop is solved (power_amp.h)
+    CascadePower parts;
     // The amplifier's output resistance over the speaker's nominal: about 1
     // with a feedback loop, several without.
     double output_ohms = 1.0;

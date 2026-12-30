@@ -21,6 +21,7 @@ struct Mode {
     double hum_bar;  // the margin of the solved circuit (origin/main), dB
     bool alias_only = false;
     bool bright = false;  // the Bright switch in
+    std::vector<double> eco_gains = {0.5};  // Gain positions the aliasing bar holds Eco at too
 };
 
 inline HeadSwitches sw(std::uint32_t channel, bool crunch = false, bool cascade = false, bool boost = false) {

@@ -33,7 +33,7 @@ CascadeChannel plain() {
     c.gain_at_noon = 0.1;
     c.drive_at_noon = 0.1;
     c.snub_hz = 20e3;
-    c.power = voicing::beam_tetrodes(0.0);
+    c.power = voicing::beam_tetrodes();
     c.knobs.gain = voicing::knob(HeadKnob::Gain);
     // Without tone knobs the stack is never solved.
     voicing::tone_bank(c.knobs, 0);

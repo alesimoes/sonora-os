@@ -20,7 +20,7 @@ constexpr Fitted kFitted = {{46.803, 89.02},
                             {60000.0, 60000.0},
                             {0.36895, 0.24054},
                             2.4876, 0.4821, 2155.3, 0.10268, 104.21, -12.0,
-                            283.49, -7.0503, 30000.0, 3056.6, 105.33, 3.219, 0.10488};
+                            283.49, -7.0503, 30000.0, 3056.6, 105.33, 3.219};
 
 }  // namespace
 
@@ -44,7 +44,7 @@ HeadSpec chime_voice(const HeadSwitches& s) {
     c.middle_fixed = 1.0;
     c.treble_log = true;
     apply(c, kFitted);
-    c.power = small_pentodes(c.power.sag);
+    c.power = small_pentodes();
     c.knobs.gain = knob(HeadKnob::Gain);
     c.knobs.master = knob(HeadKnob::Master);
     c.knobs.bass = knob(HeadKnob::Bass);
@@ -54,10 +54,13 @@ HeadSpec chime_voice(const HeadSwitches& s) {
     // The print's 100 pF is barely heard once the valves clip: fitted to what
     // the switch adds on the circuit (sound_chime.cpp).
     c.bright_max = 0.10716;
-    // Held to -70 dBc at Gain 2, 5 and 10 in both qualities (the head's sound test).
-    c.oversample = c.eco_oversample = 2;
+    // Standard holds -70 dBc at Gain and Master 2, 5 and 10 (the head's sound
+    // test); Eco is the usual factor.
+    c.oversample = 2;
     c.up_share = 0.38;
-    return played(c, chime(s));
+    const HeadSpec printed = chime(s);
+    power_end(c, printed.power, long_tail_47k(275.0), 15.2, kSmallCoreHz);
+    return played(c, printed);
 }
 
 }  // namespace sonora::native::amp

@@ -40,7 +40,7 @@ add_library(sonora_native_amp STATIC src/amp.cpp src/loader.cpp src/chain.cpp sr
             src/voice_spec.cpp src/valve_curves.cpp src/voice_input.cpp src/voice_engine.cpp src/voice_render.cpp
             src/rig_response.cpp src/head_off.cpp src/cabinet.cpp
             # The heads (ADR-0417): one engine, one file a head.
-            src/heads/head_engine.cpp src/heads/head_rig.cpp src/heads/cascade_amp.cpp
+            src/heads/head_engine.cpp src/heads/head_rig.cpp src/heads/cascade_amp.cpp src/heads/power_amp.cpp
             src/heads/voicing_razor.cpp src/heads/voicing_brass.cpp src/heads/voicing_crown_head.cpp
             src/heads/voicing_anvil.cpp src/heads/voicing_chime.cpp src/heads/voicing_forge.cpp
             src/heads/voicing_ember.cpp src/heads/voicing_apex.cpp
@@ -116,6 +116,11 @@ add_executable(test_native_amp_cascade_parts tests/test_cascade_parts.cpp)
 target_include_directories(test_native_amp_cascade_parts PRIVATE src)
 target_link_libraries(test_native_amp_cascade_parts PRIVATE sonora_native_amp)
 add_test(NAME native_amp_cascade_parts COMMAND test_native_amp_cascade_parts)
+# The cascade's power end, part by part.
+add_executable(test_native_amp_power_amp tests/test_power_amp.cpp)
+target_include_directories(test_native_amp_power_amp PRIVATE src)
+target_link_libraries(test_native_amp_power_amp PRIVATE sonora_native_amp)
+add_test(NAME native_amp_power_amp COMMAND test_native_amp_power_amp)
 # Level and band balance of a cascade head against its printed circuit.
 add_executable(test_native_amp_balance_anvil tests/heads/balance_anvil.cpp)
 target_include_directories(test_native_amp_balance_anvil PRIVATE src)
