@@ -370,3 +370,34 @@ voicing to -70 dBc aliasing, its playing dynamics, little fizz, the tail, and a 
 than the solved circuit's.
 
 **What this gives up.** No head is a circuit claim any more: every voicing figure is our own.
+
+## Amendment 4 (2026-12-30): voicings fitted to the circuits; Forge oversamples more in Standard
+
+**Voicings.** The Anvil, Chime, Forge, Crown head, Brass and Ember voicings are fitted to our
+circuit model of each head (the `kCircuits` parts lists, rendered through the same cabinet). Razor,
+Bulwark and Apex stay our own figures. This narrows the last paragraph of amendment 3: a fit to our
+model is still no claim about a unit.
+
+**Quality.** Forge alone tells the two choices apart: at 44.1 and 48 kHz it is 4x in Eco and 16x in
+Standard (2x and 8x from 88.2 kHz, 2x and 4x from 176.4 kHz), about 3.6 times the CPU. At 4x its
+5 kHz harmonics fold back far over -70 dBc with the Gain at 10. Every other head plays the same in
+both. 16x is over class E, so Eco, the default, stays at 4x. The choices are labelled `eco` and
+`standard`, with no factor; ids and values do not move.
+
+**Oversampler.** `dsp::Oversampler::prepare` takes two more arguments, both defaulting to the old
+filters:
+
+- `up_share` (default 1): the share of the first half-band's up-sampling taps that stay in `up()`;
+  the rest go to `down()`, so the round trip is unchanged to the sample. The input ends well below
+  Nyquist, but a clipper's products reach the band edge, so the decimator is where the taps pay.
+  Forge uses 0.38, at the price of 0.13 dB of droop at 20 kHz.
+- `latency` (default 0, the natural figure): asks for that round trip exactly. The extra stages of a
+  higher factor delay, and the first stage's decimator gives up taps to pay for them; `prepare`
+  fails if it would fall below the up-sampler. The cascade passes the usual factor's latency (4x,
+  2x from 88.2 kHz), so a head's latency depends on the session rate alone, never on Quality.
+
+The price shows where the usual factor is 2x: at 4x with that latency (Forge in Standard from
+176.4 kHz) the shortened decimator leaves a tone at 0.525 fs only 48.5 dB down, against 64 dB at 2x.
+It folds far above the audio band; what would fold under 20 kHz is held 55 dB down.
+
+Held by `dsp_oversampling` (both reference factors) and `native_amp_head_latency`.

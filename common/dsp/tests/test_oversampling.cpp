@@ -170,10 +170,11 @@ int test_oversampling_reduces_aliasing() {
 // round trip: exact latency, flat band, and what a nonlinearity puts just above
 // Nyquist is gone before it folds.
 int test_shared_taps_keep_the_latency() {
-    for (double fs : kRates) {
+    // The usual factor is 4x, and 2x from 88.2 kHz up (cascade_amp.cpp).
+    for (double fs : kRates) for (std::uint32_t usual : {4u, 2u}) {
         Oversampler reference;
-        CHECK(reference.prepare(4, 1, 128));
-        for (std::uint32_t f : {4u, 8u, 16u}) {
+        CHECK(reference.prepare(usual, 1, 128));
+        for (std::uint32_t f : {usual, 2 * usual, 4 * usual}) {
             Oversampler os;
             CHECK(os.prepare(f, 1, 128, 0.4535, 100.0, 0.38, reference.latency()));
             CHECK(os.latency() == reference.latency());
@@ -191,17 +192,22 @@ int test_shared_taps_keep_the_latency() {
             }
             // The shorter up-sampler's droop: 0.13 dB at 20 kHz in 48 kHz.
             CHECK_LE(worst, 0.15, "passband deviation (dB)");
-            // A tone made at the top rate, 25.2/48 of the base rate.
+            // A tone made at the top rate. Under 60 kHz (usual 4x) it is just
+            // above Nyquist, 25.2/48 of the base rate. From 88.2 kHz up what
+            // folds there stays ultrasonic, so the tone is the lowest that
+            // would land under 20 kHz: 68.2 of 88.2.
+            const double tone = usual == 4 ? 0.525 : 1.0 - 20000.0 / 88200.0;
             os.reset();
             std::size_t n = 0;
             const std::vector<float> silence(8192, 0.0f);
             const auto folded = round_trip(os, silence, 128, [&](double) {
-                return std::sin(kTwoPi * 0.525 / f * static_cast<double>(n++));
+                return std::sin(kTwoPi * tone / f * static_cast<double>(n++));
             });
             double e = 0.0;
             for (std::size_t i = 4096; i < folded.size(); ++i) e += static_cast<double>(folded[i]) * folded[i];
             const double db = 10.0 * std::log10(2.0 * e / 4096.0 + 1e-30);
-            std::printf("oversampling %ux shared at %g: latency %u, 0.525 fs tone %.1f dB\n", f, fs, os.latency(), db);
+            std::printf("oversampling %ux (usual %ux) shared at %g: latency %u, %.3f fs tone %.1f dB\n", f, usual, fs,
+                        os.latency(), tone, db);
             CHECK_LE(db, -55.0, "tone above Nyquist (dB)");
         }
         Oversampler os;

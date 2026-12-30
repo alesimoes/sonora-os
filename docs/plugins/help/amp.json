@@ -362,7 +362,7 @@
     },
     {
       "topic": "Heads",
-      "text": "Each head is a cascade: per gain stage a high-pass, a triode curve solved from the published valve law and played with first-order antiderivative anti-aliasing, and a low-pass; the tone stack of common/dsp; a push-pull curve on a sagging supply; the output transformer's band; and the speaker's impedance as a bell and a shelf. It runs at 4x oversampling (2x from 88.2 kHz up) in either quality: the Quality control has no effect on the heads. No feedback loop is solved and no part list is played; the voicing values are our own, not measurements or a circuit of a unit."
+      "text": "Each head is a cascade: per gain stage a high-pass, a triode curve solved from the published valve law and played with first-order antiderivative anti-aliasing, and a low-pass; the tone stack of common/dsp; a push-pull curve on a sagging supply; the output transformer's band; and the speaker's impedance as a bell and a shelf. Every head runs at 4x oversampling (2x from 88.2 kHz up) in either quality, except Forge: it is 4x in Eco and 16x in Standard (from 88.2 kHz, 2x and 8x; from 176.4 kHz, 2x and 4x), which takes about 3.6 times the CPU and aliases less at high gain, with the same latency. No feedback loop is solved and no part list is played. The Anvil, Chime, Forge, Crown head, Brass and Ember voicings are fitted to our own circuit model of each head, the others are our own choice; none is a measurement of a unit."
     },
     {
       "topic": "Razor",
@@ -426,7 +426,7 @@
     },
     {
       "topic": "Not modelled",
-      "text": "The bias shift of a coupling capacitor charging on grid current (blocking distortion), noise and hum, microphonics. On the heads, every voicing value is our own choice, not a measurement of a unit."
+      "text": "The bias shift of a coupling capacitor charging on grid current (blocking distortion), noise and hum, microphonics. On the heads, no voicing value is a measurement of a unit: each is fitted to our circuit model or is our own choice."
     }
   ],
   "circuit": "circuits/amp.svg",

@@ -96,6 +96,12 @@ endforeach()
 
 # "head_on" off: the cabinet alone on the input, as AS Cab plays it; the
 # switch thrown while the audio runs; nothing allocated.
+# Quality never moves a head's latency.
+add_executable(test_native_amp_head_latency tests/heads/latency.cpp)
+target_include_directories(test_native_amp_head_latency PRIVATE src)
+target_link_libraries(test_native_amp_head_latency PRIVATE sonora_native_amp sonora_native_cab_model)
+add_test(NAME native_amp_head_latency COMMAND test_native_amp_head_latency)
+
 # How each head sounds (Bulwark's: test_head_bulwark_sound.cpp above).
 add_library(sonora_native_amp_head_sound STATIC tests/heads/sound_harness.cpp)
 target_include_directories(sonora_native_amp_head_sound PUBLIC src)

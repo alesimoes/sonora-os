@@ -26,7 +26,7 @@ const char* const kModes[] = {"vintage", "modern"};
 const char* const kRectifiers[] = {"silicon", "tube"};
 const char* const kTubeTypes[] = {"beam tetrode", "pentode"};
 const char* const kPowers[] = {"full", "half"};
-const char* const kQualities[] = {"eco (2x)", "standard (4x)"};
+const char* const kQualities[] = {"eco", "standard"};
 // The catalogue's names (common/cabinets), after "matched": the head's own.
 const char* const kCabShapes[] = {"matched", "4x12 slant", "4x12 straight", "4x12 oversize", "2x12 combo", "2x12 closed"};
 const char* const kCabSpeakers[] = {"matched", "broad 75", "warm 25", "forward 60", "tight 20", "bell 15", "solid 100"};
