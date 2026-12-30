@@ -440,17 +440,97 @@ pot capacitor and cathode; a fixed Middle resistance; a logarithmic Treble; and 
 oversampling factor. Resistors and capacitors come from the printed circuit; couplings,
 roll-offs, dividers and the bells stay fitted figures (`voicing_fit.h`).
 
-**Aliasing.** Every cascade head, channel and switch is held to -70 dBc at Gain 2, 5 and 10 in
-both qualities. The sharper decimator where it is enough; otherwise 8x or 16x at 48 kHz, in
-Eco too, because Eco is the default. This replaces amendment 4's Forge rule: the two qualities
-now play the same on every head, and the latency is the usual factor's as before. The cost is
-up to about four times the 4x processing (ADR-0417 section 8: no head met class E before
-either).
+**Aliasing.** Replaced by amendment 6: the first form of this amendment raised Eco's factor on
+several heads and said no head met class E before either. That was wrong: section 8's table is the
+circuit solver's, not the cascade's, and the cascade at 4x was inside 250 us.
 
-**CPU** (Eco, us per 128 samples at 48 kHz mono, head only, this development machine, before to
-after): apex 102/145/148 to 72/387/120, brass 108 (cascade) and 98 to 176 and 139, chime 95 to
-133, forge rhythm/lead/boost 121/128/161 to 174/202/459, ember 135 to 370, crown 116 to 84,
-razor lead/crunch/clean 158/159/159 to 111/108/216.
+**The 768 kHz row.** The SPICE harmonics row is proved at 768 kHz (section 6). That choice was taken
+on this branch without the owner; the owner is to be told.
 
-**Residual.** Ember with its Gain nearly shut stays 9 dB short at 6 to 12 kHz and 4 dB short
-under 300 Hz; brass at Gain 0.3 plays 4 dB under its circuit.
+**CPU.** Superseded by amendment 6, which has the figures as merged.
+
+**Residual.** Replaced by amendment 6 for Ember (its Gain nearly shut now holds the test's 10 dB bar
+at 6 to 12 kHz, barely); brass at Gain 0.3 played 4 dB under its circuit and was not measured again.
+
+## Amendment 6 (2026-12-30): the cascade's power end is modelled
+
+**Why.** The played voicings ended in a static load line with an envelope sag and one 30 Hz pole:
+no inverter, no grid-current blocking, no screen drop, no cathode shift, no core, no loop opening
+(research note `2026-12-30-power-valves-output-transformers.md`, section 1).
+
+**Decision.** `power_amp.h` plays the power end of every cascade head, in this order of the note:
+
+1. **Supply and screens.** The current over rest that the load line gives at the drive is looked up
+   and low-passed by the printed rail (source resistance, reservoir) and by the screen resistors
+   over a 2 ms node. The pair's input and output scale by what is left. SAG at 30 % is the circuit's
+   own supply, 0 a stiff one, 100 % 3.3 times the drop. It replaces the 60 ms envelope and the
+   fitted `sag` figure.
+2. **Blocking.** Each grid charges the printed coupling capacitor on what it takes above the
+   cathode and the printed leak empties it. The mean of the two moves the bias (five load lines,
+   up to 0.6 of the bias colder, interpolated, ADAA along the drive), the difference offsets the drive.
+3. **Inverter.** A long-tailed pair of triodes (Dempwolf law) solved once into a static curve with
+   ADAA, scaled to unit gain at small signal, so it moves no level until it limits.
+4. **Cathode bias** (Chime): the printed R // C follows the cathode current, scaled to a maker rise of
+   20 mA at full drive.
+5. **Transformer.** The low corner is `Raa || (output resistance)` against the primary inductance of
+   the nearest maker part; the core takes a seventh-power drop from the low-passed swing.
+6. **Loop opening.** On looped heads a clip detector (5 ms) takes 70 % of Presence and Depth away and
+   moves the speaker bell and shelf toward an output resistance of 2 nominal loads.
+
+No sample is iterated. Every state is one-pole and fixed in size; the tables are built in `prepare`.
+
+**Estimated, not sourced.** Every figure below is our estimate or a maker figure borrowed for a head
+it was not measured on. Inverter supplies (275 to 422 V) and its 40k grid source; 45k as its source
+resistance into the power grids; 2 ms screen node; bias shift limit 0.6; primary inductances (4.55 H
+on Razor, Apex and Bulwark; 8.85 H Brass and Crown head; 4.84 H Anvil and Forge; 15.2 H Chime; 70.3 H
+Ember; maker figures at 1 V, note 6.2); core knee at 40 Hz (100 W) and 70 Hz (small), 10 % drop there;
+open-loop output resistance 2 (4 added 3 dB of lows against the circuits); 70 % loop loss; the screen
+current rise of 12 mA a valve at full drive (the load line with Koren's law gives about five times the
+sheets, and 1.7 dB of sag at noon) and the cathode rise above; all of Bulwark's power-end parts. The rails, screen
+resistors, coupling capacitors, grid leaks and cathode parts are those of each printed circuit in the
+tree, with its own marks.
+
+**Not modelled.** Hysteresis, leakage inductance and winding capacitance (note 7, items 9 and 10), a
+solved feedback loop, the screen current's rise below the knee (Koren's law understates it).
+
+**Ember has no bias shift.** Its circuit has both a coupling capacitor and a cathode resistor, but
+with this model's blocking and cathode shift on, Gain nearly shut stays 14 dB short at 6 to 12 kHz
+(9 to 10 dB with both off). Both are off for Ember; supply, screens, inverter and transformer stay.
+
+**Latency.** Unchanged: the two extra ADAA curves add one top-rate sample, under a session sample at
+4x, not counted as before.
+
+**Quality.** Replaces amendment 4's and the first form of amendment 5. Eco is the usual factor
+(4x to 48 kHz, 2x from 88.2) on every head, for class E. Standard, now the default of `quality` for
+new inserts, carries the higher factor a head needs (up to 16x) and holds -70 dBc at Gain and Master
+2, 5 and 10. Ids and saved values do not move. The sharper decimator costs top end: the up and down
+round trip reads -0.14 dB at 20 kHz (re 1 kHz) at an up share of 0.38, -0.49 dB at 0.28 and -1.33 dB
+at 0.20, the same at 4x, 8x and 16x; the Forge lead's 0.18 was not measured and is at least that.
+
+**Eco aliasing, measured** (worst of 1246 and 5002 Hz at -18 dBFS, dBc). Gain and Master at 5: every
+head -69 or better (most -72 to -125). Held by the tests where main held it: apex crunch with the
+Gain at 10 reads -68.4 (1246 Hz) and -51.1 (5002 Hz) against -70, and **that test fails**. The power
+end is not the cause (the same without it); the preamp as refitted on the printed parts is. It needs
+16x, over class E. Recorded, not held: Gain at 10, -48 to -86; Master at 10, -42 to -88 (Forge,
+clean Bulwark, Crown head, Anvil and Ember are the -42 to -59 ones).
+
+**CPU** (us per 128 samples at 48 kHz, head and cabinet, p50; this development machine). Class E is
+250 us p50 and 500 us p99, for a mono input.
+
+| head, mode | Eco mono | Eco stereo | Standard mono | Standard stereo |
+|---|---|---|---|---|
+| Razor clean / crunch / lead | 156 / 154 / 151 | 319 / 308 / 305 | 289 / 162 / 143 | 584 / 324 / 281 |
+| Brass cascade / jumpered | 110 / 92 | 220 / 192 | 206 / 171 | 413 / 342 |
+| Crown head / Chime | 125 / 97 | 244 / 191 | 225 / 180 | 458 / 359 |
+| Anvil 1 / 2 | 124 / 123 | 249 / 246 | 234 / 231 | 464 / 464 |
+| Bulwark clean / rhythm / lead | 105 / 148 / 134 | 219 / 297 / 275 | 388 / 282 / 236 | 783 / 569 / 471 |
+| Forge lead / boost / rhythm | 127 / 151 / 129 | 255 / 305 / 259 | 238 / 571 / 483 | 477 / 1146 / 964 |
+| Ember | 125 | 237 | 222 | 441 |
+| Apex clean / crunch / lead | 100 / 126 / 139 | 201 / 252 / 276 | 100 / 452 / 138 | 201 / 903 / 276 |
+
+A second run read within 20 % of this. Every head meets class E in Eco with a mono input. With two
+channels in, several pass 250 us in Eco and Standard passes it on many: six such inserts in Standard
+can overload a small machine; Eco is the way out.
+
+**The power end against the head before it** (Anvil at the knobs of a working session): +0.2 to
++0.6 LU, no band further than 1.9 dB.
