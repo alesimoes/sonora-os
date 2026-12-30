@@ -117,11 +117,11 @@ int balance() {
     using K = HeadKnob;
     const std::vector<Setting> settings = {
         // Where the panel opens, and each channel near the bottom of its Gain.
-        {"rhythm, noon", 1, false, {}, 3.5, {4, 4, 5, 3, 6}},
-        {"rhythm, low gain", 1, false, {{K::Gain2, 1}}, 3.0, {4, 4, 5, 3, 16}},
-        {"lead, noon", 0, false, {}, 3.5, {4, 4, 5, 3, 6}},
-        {"lead, low gain", 0, false, {{K::Gain, 1}}, 3.0, {4, 4, 5, 3, 6}},
-        {"lead boost, noon", 0, true, {}, 3.5, {4, 4, 5, 3, 6}},
+        {"rhythm, noon", 1, false, {}, 2.0, {3, 3, 3, 3, 4}},
+        {"rhythm, low gain", 1, false, {{K::Gain2, 1}}, 2.0, {3, 3, 3, 3, 3}},
+        {"lead, noon", 0, false, {}, 2.0, {3, 4, 3, 3, 3}},
+        {"lead, low gain", 0, false, {{K::Gain, 1}}, 3.0, {3, 3, 3, 3, 4}},
+        {"lead boost, noon", 0, true, {}, 2.0, {3, 3, 3, 3, 3}},
     };
     int failures = 0;
     for (const Setting& c : settings) {
@@ -149,11 +149,14 @@ int balance() {
 
 int main() {
     using namespace sonora::native::suites::head_sound;
+    HeadSwitches notch = sw(1);
+    notch.notch = true;
     const int sound = run({
-        // Eco plays at 4x: its bar stops where 4x does (cascade_amp.h).
-        {"forge lead boost", 6, sw(0, false, false, true), false, 0.0, {0.2, 0.5, 1.0}, {0.2, 0.5}},
-        {"forge lead", 6, sw(0), false, 0.0, {0.2, 0.5, 1.0}, {0.2}, true},
-        {"forge rhythm", 6, sw(1), true, 25.9, {0.2, 0.5, 1.0}, {0.2, 0.5}},
+        {"forge lead boost", 6, sw(0, false, false, true), false, 0.0},
+        {"forge lead", 6, sw(0), false, 0.0, true},
+        {"forge rhythm", 6, sw(1), true, 25.9},
+        {"forge rhythm bright", 6, sw(1), true, 0.0, true, true},
+        {"forge rhythm notch", 6, notch, true, 0.0, true},
     });
     return sound | balance();
 }

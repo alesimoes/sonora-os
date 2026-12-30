@@ -115,17 +115,17 @@ int balance() {
     using K = HeadKnob;
     const std::vector<Setting> settings = {
         // Each channel where the panel opens, low and high on its own Gain.
-        // The lead is the furthest from its circuit, most of all on top with
-        // its Gain low: the circuit still clips there, the cascade hardly.
+        // Each bar is the measured figure plus about 1 dB; the lead with its
+        // Gain low is the furthest from its circuit.
         {"clean, noon", 0, {}, 2.0, {3, 3, 3, 3, 3, 3}},
         {"clean, low gain", 0, {{K::Gain, 1.5}}, 2.0, {3, 3, 3, 3, 3, 3}},
         {"clean, high gain", 0, {{K::Gain, 8.5}}, 2.0, {3, 3, 3, 3, 3, 3}},
         {"crunch, noon", 1, {}, 1.5, {3, 3, 3, 3, 3, 3}},
-        {"crunch, low gain", 1, {{K::Gain2, 1.5}}, 3.5, {3, 3, 3, 3, 3, 3}},
-        {"crunch, high gain", 1, {{K::Gain2, 8.5}}, 3.0, {3, 3, 3, 3, 3, 4}},
-        {"lead, noon", 2, {}, 2.5, {3, 3, 3, 3, 3, 5}},
-        {"lead, low gain", 2, {{K::Gain3, 1.5}}, 4.5, {3, 3, 3, 3, 3, 11}},
-        {"lead, high gain", 2, {{K::Gain3, 8.5}}, 2.5, {3, 3, 3, 3, 3, 5}},
+        {"crunch, low gain", 1, {{K::Gain2, 1.5}}, 2.5, {3, 3, 3, 3, 3, 3}},
+        {"crunch, high gain", 1, {{K::Gain2, 8.5}}, 3.0, {3, 3, 3, 3, 3, 3}},
+        {"lead, noon", 2, {}, 2.0, {3, 3, 3, 3, 3, 3}},
+        {"lead, low gain", 2, {{K::Gain3, 1.5}}, 3.5, {3, 3, 3, 3, 3, 4}},
+        {"lead, high gain", 2, {{K::Gain3, 8.5}}, 2.5, {3, 3, 3, 3, 3, 3}},
     };
     int failures = 0;
     for (const Setting& c : settings) {
@@ -153,9 +153,9 @@ int balance() {
 int main() {
     using namespace sonora::native::suites::head_sound;
     const int sound = run({
-        {"apex clean", 8, sw(0), true, 44.4, {0.2, 0.5, 1.0}, {0.2, 0.5, 1.0}},
-        {"apex crunch", 8, sw(1), false, 8.2, {0.2, 0.5, 1.0}, {0.2, 0.5, 1.0}},
-        {"apex lead", 8, sw(2), false, 2.8, {0.2, 0.5, 1.0}, {0.2, 0.5, 1.0}},
+        {"apex clean", 8, sw(0), true, 44.4},
+        {"apex crunch", 8, sw(1), false, 8.2},
+        {"apex lead", 8, sw(2), false, 2.8},
     });
     return sound | balance();
 }

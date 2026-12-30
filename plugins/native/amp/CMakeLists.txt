@@ -111,6 +111,11 @@ foreach(head IN ITEMS razor brass crown_head anvil chime forge ember apex)
   target_link_libraries(test_native_amp_sound_${head} PRIVATE sonora_native_amp_head_sound)
   add_test(NAME native_amp_sound_${head} COMMAND test_native_amp_sound_${head})
 endforeach()
+# Each printed part of the cascade engine, alone.
+add_executable(test_native_amp_cascade_parts tests/test_cascade_parts.cpp)
+target_include_directories(test_native_amp_cascade_parts PRIVATE src)
+target_link_libraries(test_native_amp_cascade_parts PRIVATE sonora_native_amp)
+add_test(NAME native_amp_cascade_parts COMMAND test_native_amp_cascade_parts)
 # Level and band balance of a cascade head against its printed circuit.
 add_executable(test_native_amp_balance_anvil tests/heads/balance_anvil.cpp)
 target_include_directories(test_native_amp_balance_anvil PRIVATE src)

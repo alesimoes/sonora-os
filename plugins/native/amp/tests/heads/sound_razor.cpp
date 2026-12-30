@@ -39,9 +39,9 @@ struct Setting {
 };
 
 constexpr Setting kSettings[] = {
-    {"noon", 0.5, 0.5, 2.0, {3, 3, 3, 3, 3, 4}},
-    {"low gain", 0.2, 0.7, 3.0, {4, 3, 3, 3, 3, 4}},
-    {"high gain", 0.8, 0.5, 3.0, {3, 3, 3, 4, 4, 6}},
+    {"noon", 0.5, 0.5, 2.0, {3, 3, 3, 3, 3, 3}},
+    {"low gain", 0.2, 0.7, 2.5, {3, 3, 3, 3, 3, 4}},
+    {"high gain", 0.8, 0.5, 3.0, {3, 3, 3, 3, 3, 3}},
 };
 
 struct Play {
@@ -150,8 +150,9 @@ int main() {
     const int sound = run({
         {"razor clean", 0, sw(0), true, 3.1},
         {"razor crunch", 0, sw(0, true), false, -0.3},
-        // Gain 2 and 10 too: the refit drives the valves as the circuit does.
-        {"razor lead", 0, sw(2), false, 0.9, {0.2, 0.5, 1.0}, {0.2, 0.5, 1.0}},
+        {"razor lead", 0, sw(2), false, 0.9},
+        {"razor clean bright", 0, sw(0), true, 0.0, true, true},
+        {"razor crunch bright", 0, sw(0, true), false, 0.0, true, true},
     });
     return balance() == 0 && sound == 0 ? 0 : 1;
 }

@@ -78,6 +78,7 @@ std::vector<float> play(const Mode& m, HeadQuality q, double gain, std::vector<f
     }
     HeadKnobs k;
     for (HeadKnob g : {HeadKnob::Gain, HeadKnob::Gain2, HeadKnob::Gain3}) k.pos[at(g)] = gain;
+    if (m.bright) k.pos[at(HeadKnob::Bright)] = 1.0;
     e.set_knobs(k, true);
     e.reset();
     x.resize((x.size() + HeadEngine::kChunk - 1) / HeadEngine::kChunk * HeadEngine::kChunk);
@@ -90,7 +91,7 @@ std::vector<float> play(const Mode& m, HeadQuality q, double gain, std::vector<f
 
 void aliasing(const Mode& m) {
     for (HeadQuality q : {HeadQuality::Eco, HeadQuality::Standard})
-        for (const double gain : q == HeadQuality::Eco ? m.eco_gains : m.alias_gains)
+        for (const double gain : {0.2, 0.5, 1.0})
             for (std::uint32_t bin : {851u, 3415u}) {  // 1246 and 5002 Hz
                 const double db = alias_dbc(play(m, q, gain, sine(bin, -18.0)), bin);
                 check(db <= -70.0, std::string(m.name) + (q == HeadQuality::Eco ? " eco" : " standard") + ", gain " +
