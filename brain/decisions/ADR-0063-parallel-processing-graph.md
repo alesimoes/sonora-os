@@ -51,3 +51,35 @@ Help-first means the audio thread is never worse than serial by more than the de
 
 ## Delivery
 One feature, one PR: contract and fake -> levels builder and workers (parallel) -> session integration -> RT audit. Tasks in `planning/plans/plugins.graph.parallel.md`.
+
+## Amendment 2026-12-30: insert chains of independent tracks already run in parallel
+
+**Question.** Do 4 to 6 amp inserts need `graph_workers` > 0, or a change that
+submits every chain of a level before waiting? No. `InsertChain` stays on the
+audio thread, but that thread never runs or waits for a plug-in: under the
+depth-1 protocol (ADR-0012 §7.2) each callback collects the previous block and
+submits this one for every chain, and each chain's host is its own process.
+`graph_workers` only spreads the engine's own nodes and stays 0.
+
+**Measured** with `sonora-graph-bench` (ADR-0218) and real hosts: AS Amp mono,
+quantum 128 at 48 kHz (2667 µs), 6000 paced callbacks, i7-11800H, powersave
+governor, machine not idle (load average about 4). The last column is the same
+run under `taskset` on one logical CPU, which forces the hosts to take turns.
+
+| Chains | Head, quality | Host thread, share of a CPU | Missed blocks / drops | On one CPU |
+|---|---|---|---|---|
+| 6 | Forge, Standard | 0.14 to 0.17 | 17 / 0 | 10 / 0 |
+| 6 | Bulwark, Standard | 0.05 to 0.06 | 20 / 0 | 20 / 0 |
+| 12 | Forge, Standard | 0.15 to 0.18, 2.09 CPUs in all | 35 / 0 | 32828 / 19269 |
+
+Twelve Forge chains need more than two CPUs and play without a drop; on one
+they cannot. The few misses on all CPUs grow with the number of chains, as
+start-up misses would; when they happen was not recorded.
+
+**Decision.** No engine change. The bench gains `--tracks`, several overrides
+per plug-in (`URI:a=1,b=2`) and re-activation when it has any, without which
+AS Amp's `voice` and `quality` do not take effect.
+
+**Unverified.** The installed application on the owner's session; hosts at
+quanta under 128 (at 32, chains were removed in every run, on all CPUs and on
+one, apparently at start-up; cause not looked into).

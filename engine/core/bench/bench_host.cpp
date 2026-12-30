@@ -8,6 +8,7 @@
 #include <fstream>
 
 #include "sonora/platform/process.h"
+#include "sonora/plugin/host_control.h"
 #include "sonora/plugin_chain_runner.h"
 #include "sonora/plugin_client/host_supervisor.h"
 #include "sonora/plugin_client/plugin_client.h"
@@ -86,6 +87,10 @@ bool chain_spec(const HostArgs& a, const std::vector<HostPlugin>& plugins, Chain
         s.values.insert(s.values.end(), v.begin(), v.end());
     }
     s.bypass.assign(plugins.size(), 0.f);
+    // A parameter the plugin re-prepares on (AS Amp's voice and quality)
+    // takes effect only on the re-activation, as the engine loads it.
+    for (const HostPlugin& pl : plugins)
+        if (!pl.set.empty()) s.load_flags = sonora::plugin::control::kLoadReactivate;
     return true;
 }
 

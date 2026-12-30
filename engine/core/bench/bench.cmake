@@ -17,6 +17,11 @@ add_test(NAME plugin_client_bench_smoke
          COMMAND ${CMAKE_COMMAND} ${_bench_exe} "-DARGS=${_bench_fake};--callbacks;2000" -DEXPECT_EXIT=0
                  "-DEXPECT_REGEX=RESULT callbacks=2000 p50_us=[0-9.]+ p99_us=[0-9.]+ max_us=[0-9.]+ budget_us=2666.7 misses=0 host_miss=0 drops=0 allocs=0 lag=0 align_err=0 comp=2048 verdict=PASS reasons=none"
                  -P ${_bench_dir}/check_run.cmake)
+# --tracks sizes the load (ADR-0063, amendment 2026-12-30).
+add_test(NAME plugin_client_bench_tracks
+         COMMAND ${CMAKE_COMMAND} ${_bench_exe} "-DARGS=${_bench_fake};--callbacks;2000;--tracks;4" -DEXPECT_EXIT=0
+                 "-DEXPECT_REGEX=sonora-graph-bench: 4 tracks .*RESULT .* drops=0 allocs=0 lag=0 .*verdict=PASS"
+                 -P ${_bench_dir}/check_run.cmake)
 # The verdict bites: a callback the fake holds past twice the budget is a
 # miss, and --strict-time fails the run naming it. Deterministic: that
 # callback cannot be under budget, whatever the machine.
@@ -31,7 +36,7 @@ add_test(NAME plugin_client_bench_overrun_reported
                  "-DEXPECT_REGEX=RESULT .* misses=[1-9][0-9]* .*verdict=PASS"
                  -P ${_bench_dir}/check_run.cmake)
 set_tests_properties(plugin_client_bench_smoke plugin_client_bench_strict_overrun
-                     plugin_client_bench_overrun_reported PROPERTIES LABELS core)
+                     plugin_client_bench_overrun_reported plugin_client_bench_tracks PROPERTIES LABELS core)
 
 # The real hosts: every chain a sonora-plugin-host, paced at the period. A
 # time run, so `timing` and serial; --strict-time is the human's call (the

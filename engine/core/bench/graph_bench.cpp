@@ -4,8 +4,8 @@
 // tracks of 4-plugin chains, beside a 2048-frame chain and a dry track.
 //
 //   sonora-graph-bench --fake [--callbacks N] [--quantum 128] [--rate 48000]
-//                      [--strict-time] [--inject-overrun K]
-//   sonora-graph-bench --host PATH --bundle DIR... --chain URI x4
+//                      [--strict-time] [--inject-overrun K] [--tracks 18]
+//   sonora-graph-bench --host PATH --bundle DIR... --chain URI x4   (URI:a=1,b=2 sets params)
 //                      [--aligned URI[:symbol=value]]... [options above]
 //
 // --fake runs the chains in-process (FakeChainSource): the smoke test's
@@ -15,6 +15,7 @@
 // sized before the first one; process() itself reads no clock for it.
 // Prints one RESULT line (bench_report.h) and exits 0 on PASS, 1 on FAIL,
 // 2 on a usage or setup error, 77 when a plugin of a real run is missing.
+#include <algorithm>
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -51,17 +52,22 @@ uint64_t steady_ns() {
                         .count());
 }
 
-// "URI" or "URI:symbol=value": a plugin and one parameter override.
+// "URI" or "URI:symbol=value[,symbol=value...]": a plugin and its overrides.
 HostPlugin parse_plugin(const std::string& s) {
     HostPlugin p;
-    const std::size_t eq = s.rfind('=');
-    const std::size_t colon = eq == std::string::npos ? std::string::npos : s.rfind(':', eq);
+    const std::size_t first_eq = s.find('=');
+    const std::size_t colon = first_eq == std::string::npos ? std::string::npos : s.rfind(':', first_eq);
     if (colon == std::string::npos) {
         p.id = s;
         return p;
     }
     p.id = s.substr(0, colon);
-    p.set.push_back({s.substr(colon + 1, eq - colon - 1), std::strtof(s.c_str() + eq + 1, nullptr)});
+    for (std::size_t at = colon + 1; at < s.size();) {
+        const std::size_t end = std::min(s.find(',', at), s.size());
+        const std::size_t eq = s.find('=', at);
+        if (eq < end) p.set.push_back({s.substr(at, eq - at), std::strtof(s.c_str() + eq + 1, nullptr)});
+        at = end + 1;
+    }
     return p;
 }
 
@@ -73,6 +79,7 @@ bool parse(int argc, char** argv, Options& o) {
         else if (k == "--strict-time") o.strict_time = true;
         else if (k == "--sanitized") o.sanitized = true;
         else if (k == "--callbacks" && has_value) o.cfg.callbacks = uint32_t(std::strtoul(argv[++i], nullptr, 10));
+        else if (k == "--tracks" && has_value) o.cfg.load_tracks = uint32_t(std::strtoul(argv[++i], nullptr, 10));
         else if (k == "--quantum" && has_value) o.cfg.quantum = uint32_t(std::strtoul(argv[++i], nullptr, 10));
         else if (k == "--rate" && has_value) o.cfg.rate = uint32_t(std::strtoul(argv[++i], nullptr, 10));
         else if (k == "--inject-overrun" && has_value) o.cfg.inject_overrun_at = std::strtoll(argv[++i], nullptr, 10);
@@ -85,8 +92,8 @@ bool parse(int argc, char** argv, Options& o) {
             return false;
         }
     }
-    if (o.cfg.quantum == 0 || o.cfg.rate == 0 || o.cfg.quantum > 1024) {
-        std::fprintf(stderr, "--quantum must be 1..1024 and --rate nonzero\n");
+    if (o.cfg.load_tracks == 0 || o.cfg.quantum == 0 || o.cfg.rate == 0 || o.cfg.quantum > 1024) {
+        std::fprintf(stderr, "--tracks and --rate must be nonzero and --quantum 1..1024\n");
         return false;
     }
     if (!o.fake && (o.host.host.empty() || o.host.load_chain.empty())) {
@@ -130,7 +137,7 @@ int main(int argc, char** argv) {
     Options o;
     if (!parse(argc, argv, o)) {
         std::fprintf(stderr, "usage: %s --fake | --host PATH --bundle DIR --chain URI... [--callbacks N] "
-                             "[--quantum 128] [--rate 48000] [--strict-time] [--inject-overrun K]\n",
+                             "[--quantum 128] [--rate 48000] [--strict-time] [--inject-overrun K] [--tracks N]\n",
                      argv[0]);
         return 2;
     }
