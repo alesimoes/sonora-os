@@ -37,9 +37,9 @@ struct Setting {
 };
 
 constexpr Setting kSettings[] = {
-    {"noon", 0.5, 0.5, 2.0, {3, 3, 3, 3, 3, 4}},
-    {"low gain", 0.2, 0.7, 3.0, {4, 3, 3, 3, 3, 4}},
-    {"high gain", 0.8, 0.5, 3.0, {3, 3, 3, 4, 4, 8}},
+    {"noon", 0.5, 0.5, 2.0, {3, 3, 3, 3, 3, 3}},
+    {"low gain", 0.2, 0.7, 2.0, {3, 3, 3, 3, 3, 3}},
+    {"high gain", 0.8, 0.5, 2.0, {3, 3, 3, 3, 3, 3}},
 };
 
 // A power chord struck twice a second, ringing off.
