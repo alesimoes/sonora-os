@@ -1,8 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // Crown head as a cascade (ADR-0417 amendment 3).
-// Every figure is our own choice, set against renders through the head's
-// cabinet; none is a circuit claim. The printed circuit is in crown_head.cpp.
+// The shape is the printed circuit's (crown_head.cpp). The figures are fitted
+// so that level and band balance stay near that circuit's renders through the
+// same cabinet; none is a circuit claim.
+//
+// An earlier voicing had none of the printed series networks (470k // 470p
+// ahead of the Gain pot and of the two grids after it) and boosted 160 Hz: it
+// was 4 dB heavy from 120 to 300 Hz and 5 to 11 dB dark above 1 kHz.
 #include "voicing.h"
 
 namespace sonora::native::amp {
@@ -12,21 +17,24 @@ using namespace voicing;
 // Preamp gain and master: a cold second stage, mid-forward.
 HeadSpec crown_head_voice(const HeadSwitches& s) {
     CascadeChannel c;
-    add(c, cascade_stage(2.7e3, 80.0, 10e3, 0.14, 68e3));
-    // Its coupling corner is where the recording's hum stays under the playing
-    // with the capacitor below letting more through.
-    add(c, cascade_stage(10e3, 130.0, 9e3, 0.12, 470e3, false));
-    add(c, cascade_stage(1.5e3, 60.0, 8e3, 0.7));
+    // The roll-offs and the snub below are what keeps the aliasing under
+    // -70 dBc with the printed treble lift ahead of the clipping stages.
+    add(c, cascade_stage(2.7e3, 26.0, 18.5e3, 0.217, 68e3));
+    add(c, cascade_stage(10e3, 30.0, 15.5e3, 0.13, 470e3, false));
+    // 820 ohm with no capacitor, as printed.
+    add(c, cascade_stage(820.0, 20.0, 6.4e3, 1.0, 220e3, false));
+    // One shelf for the three printed 470k // 470p networks (alone they would
+    // be a floor of 0.68, 0.5 and 0.5 from 720 Hz).
+    c.lift_hz = 500.0;
+    c.lift_floor = 0.26;
     // The printed Gain pot's capacitor: without it a low Gain went dark and
     // near silent.
     c.gain_cap_f = 1e-9;
     c.stack = kBritishStack;
     c.stack_after = 2;
-    c.gain_at_noon = 1.0;
-    c.drive_at_noon = 0.8;
-    c.body_hz = 160.0;
-    c.body_db = 6.0;
-    c.snub_hz = 5000.0;
+    c.gain_at_noon = 1.54;
+    c.drive_at_noon = 1.14;
+    c.snub_hz = 4900.0;
     c.power = big_pentodes(0.12);
     c.knobs.gain = knob(HeadKnob::Gain);
     c.knobs.master = knob(HeadKnob::Master);
