@@ -374,8 +374,8 @@ than the solved circuit's.
 ## Amendment 4 (2026-12-30): voicings fitted to the circuits; Forge oversamples more in Standard
 
 **Voicings.** The Anvil, Chime, Forge, Crown head, Brass and Ember voicings are fitted to our
-circuit model of each head (the `kCircuits` parts lists, rendered through the same cabinet). Razor,
-Bulwark and Apex stay our own figures. This narrows the last paragraph of amendment 3: a fit to our
+circuit model of each head (the `kCircuits` parts lists, rendered through the same cabinet), and so
+are Razor and Apex. Bulwark stays our own figures. This narrows the last paragraph of amendment 3: a fit to our
 model is still no claim about a unit.
 
 **Quality.** Forge alone tells the two choices apart: at 44.1 and 48 kHz it is 4x in Eco and 16x in
