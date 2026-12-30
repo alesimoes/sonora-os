@@ -51,7 +51,7 @@ double held_grid(double v) {
 
 }  // namespace
 
-bool build_triode_curve(const StageSpec& s, dsp::ValveCurve* out) {
+bool build_triode_curve(const StageSpec& s, dsp::ValveCurve* out, double* rest_cathode_v) {
     // Cathode free: at rest, and for a stage without the bypass capacitor.
     const auto free_cathode = [&s](double vg) {
         return root([&](double i) {
@@ -60,6 +60,7 @@ bool build_triode_curve(const StageSpec& s, dsp::ValveCurve* out) {
     };
     const double rest_a = free_cathode(0.0);
     const double vk = s.r_cathode * rest_a;
+    if (rest_cathode_v) *rest_cathode_v = vk;
     const auto held_cathode = [&s, vk](double vg) {
         return root([&](double i) { return i - plate_current(vg - vk, s.supply_v - s.r_plate * i - vk); }, 0.0,
                     s.supply_v / s.r_plate);

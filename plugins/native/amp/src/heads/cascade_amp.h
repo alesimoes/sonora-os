@@ -61,10 +61,22 @@ private:
         double high(double x) noexcept SONORA_RT { return x - low(x); }
     };
     struct Stage {
-        OnePole coupling, miller;
+        OnePole coupling, miller, cathode, shelf;
         dsp::ValveCurve curve;
         double divider = 1.0;
-        double tick(double x) noexcept SONORA_RT { return divider * curve.process(miller.low(coupling.high(x))); }
+        // 0 / 1: the part is not there (cascade.h).
+        double charge = 0.0, conducts_v = 0.0;
+        double cathode_floor = 1.0, shelf_floor = 1.0;
+        double tick(double x) noexcept SONORA_RT {
+            double v = coupling.high(x);
+            // What the grid takes above the cathode charges the coupling
+            // capacitor, which the leak (coupling's own pole) empties.
+            if (charge > 0.0 && v > conducts_v) coupling.z += charge * (v - conducts_v);
+            if (cathode_floor < 1.0) v = cathode_floor * v + (1.0 - cathode_floor) * cathode.high(v);
+            v = divider * curve.process(miller.low(v));
+            if (shelf_floor < 1.0) v = shelf_floor * v + (1.0 - shelf_floor) * shelf.high(v);
+            return v;
+        }
     };
     struct Channel {
         std::array<Stage, kMaxCascadeStages> stage;
@@ -72,6 +84,8 @@ private:
         OnePole iron_low, iron_high;
         OnePole bright, cut, lift;
         double cap_x = 0.0, cap_y = 0.0;  // the Gain pot's capacitor
+        double bcap_x = 0.0, bcap_y = 0.0;  // and the Bright switch's
+        OnePole jumper;                     // the bright channel's cathode
         dsp::SvfState snub, body, scoop, presence, depth, resonance, coil;
         dsp::ValveCurve power;
         double sag_env = 0.0;
@@ -79,19 +93,24 @@ private:
     struct Drive {
         double gain = 0.0, gain2 = 0.0, master = 0.0, bright = 0.0;
         double cap = 0.0, cap_pole = 0.0;  // what the capacitor adds, and its high-pass
+        double bcap = 0.0, bcap_pole = 0.0;  // the Bright capacitor's, faded by `bright`
     };
 
     bool prepare_oversampler(double sample_rate, std::uint32_t channels, bool full);
+    bool build_stage(std::uint32_t k, Stage* stage) const;
+    bool cathode_shelf(const StageSpec& s, double farads, double& floor, OnePole& filter) const;
     void design(const HeadSpec& spec);
     void calibrate(double sample_rate);
     double tick(Channel& ch, double x, const Drive& d) noexcept SONORA_RT;
     void set_tone(const HeadKnobs& k, bool jump) noexcept SONORA_RT;
+    void gain_capacitor(double farads, double position, double& share, double& high_pass) const noexcept SONORA_RT;
     void clear(Channel& ch) noexcept SONORA_RT;
     void part_channels() noexcept SONORA_RT;
 
     CascadeChannel v_;
     std::uint32_t channels_ = 0, factor_ = 1, latency_ = 0;
     double top_rate_ = 0.0, level_ = 1.0, sag_step_ = 0.0, sag_depth_ = 0.0;
+    double jumper_floor_ = 1.0;
     // Both inputs the same bits since reset(): one channel plays for both.
     bool mono_ = true;
     Drive now_, target_;

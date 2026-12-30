@@ -50,6 +50,43 @@ double on_speaker_db(const dsp::SpeakerLoad& load, double output_ohms, double hz
 
 }  // namespace
 
+// Not real-time. The floor is the unbypassed stage's small-signal gain over
+// the bypassed one's, both solved from the device law; the zero is Rk Ck's.
+bool CascadeAmp::cathode_shelf(const StageSpec& s, double farads, double& floor, OnePole& filter) const {
+    StageSpec shut = s, open = s;
+    shut.bypassed = true;
+    open.bypassed = false;
+    dsp::ValveCurve bypassed, unbypassed;
+    if (!build_triode_curve(shut, &bypassed) || !build_triode_curve(open, &unbypassed)) return false;
+    const double full = bypassed.slope(0.0);
+    if (!(full != 0.0)) return false;
+    floor = dsp::clamp(unbypassed.slope(0.0) / full, 0.01, 1.0);
+    const double zero_hz = 1.0 / (dsp::kTwoPi * s.r_cathode * farads);
+    filter.a = pole(zero_hz / floor, top_rate_);
+    return true;
+}
+
+// Not real-time.
+bool CascadeAmp::build_stage(std::uint32_t k, Stage* stage) const {
+    const StageSpec& s = v_.stage[k];
+    double cathode_v = 0.0;
+    if (!build_triode_curve(s, &stage->curve, &cathode_v)) return false;
+    stage->coupling.a = pole(s.high_pass_hz, top_rate_);
+    stage->miller.a = pole(s.low_pass_hz, top_rate_);
+    stage->divider = s.divider;
+    if (v_.coupling_f[k] > 0.0 && s.r_source > 0.0) {
+        stage->charge = 1.0 - std::exp(-1.0 / (s.r_source * v_.coupling_f[k] * top_rate_));
+        stage->conducts_v = cathode_v;
+    }
+    if (v_.cathode_f[k] > 0.0 && !cathode_shelf(s, v_.cathode_f[k], stage->cathode_floor, stage->cathode))
+        return false;
+    if (v_.shelf_floor[k] < 1.0) {
+        stage->shelf_floor = v_.shelf_floor[k];
+        stage->shelf.a = pole(v_.shelf_hz[k] / v_.shelf_floor[k], top_rate_);
+    }
+    return true;
+}
+
 void CascadeAmp::design(const HeadSpec& spec) {
     const auto fixed = [this](dsp::Shape shape, double hz, double q, double db) {
         return dsp::SvfState::derive(matched(shape, hz, q, db, top_rate_));
@@ -70,7 +107,7 @@ void CascadeAmp::design(const HeadSpec& spec) {
 // factor gets it inside the round trip of the usual one.
 bool CascadeAmp::prepare_oversampler(double sample_rate, std::uint32_t channels, bool full) {
     const std::uint32_t usual = sample_rate < 60000.0 ? 4 : 2;
-    const std::uint32_t more = full ? v_.oversample : 1;
+    const std::uint32_t more = full ? v_.oversample : v_.eco_oversample;
     factor_ = usual * more;
     // At 192 kHz half of the extra is already in the session rate.
     if (sample_rate >= 120000.0 && more > 1) factor_ /= 2;
@@ -91,16 +128,16 @@ bool CascadeAmp::prepare(const HeadSpec& spec, double sample_rate, std::uint32_t
     if (!prepare_oversampler(sample_rate, channels, full)) return false;
     Channel& first = ch_[0];
     first = Channel{};
-    for (std::uint32_t k = 0; k < v_.stages; ++k) {
-        const StageSpec& s = v_.stage[k];
-        Stage& stage = first.stage[k];
-        if (!build_triode_curve(s, &stage.curve)) return false;
-        stage.coupling.a = pole(s.high_pass_hz, top_rate_);
-        stage.miller.a = pole(s.low_pass_hz, top_rate_);
-        stage.divider = s.divider;
-    }
+    for (std::uint32_t k = 0; k < v_.stages; ++k)
+        if (!build_stage(k, &first.stage[k])) return false;
     if (!build_power_curve(v_.power, &first.power)) return false;
     first.stack.prepare(top_rate_, v_.stack);
+    jumper_floor_ = 1.0;
+    if (v_.jumpered && v_.jumper_cathode_f > 0.0) {
+        StageSpec bright = v_.stage[0];
+        bright.r_cathode = v_.jumper_r_cathode;
+        if (!cathode_shelf(bright, v_.jumper_cathode_f, jumper_floor_, first.jumper)) return false;
+    }
     first.bright.a = pole(kBrightHz, top_rate_);
     first.lift.a = pole(v_.lift_hz / v_.lift_floor, top_rate_);
     first.iron_low.a = pole(kIronLowHz, top_rate_);
@@ -154,12 +191,13 @@ void CascadeAmp::calibrate(double sample_rate) {
 
 void CascadeAmp::clear(Channel& ch) noexcept SONORA_RT {
     for (std::uint32_t k = 0; k < v_.stages; ++k) {
-        ch.stage[k].coupling.z = ch.stage[k].miller.z = 0.0;
+        Stage& s = ch.stage[k];
+        s.coupling.z = s.miller.z = s.cathode.z = s.shelf.z = 0.0;
         ch.stage[k].curve.reset();
     }
     ch.stack.reset();
-    ch.iron_low.z = ch.iron_high.z = ch.bright.z = ch.cut.z = ch.lift.z = 0.0;
-    ch.cap_x = ch.cap_y = 0.0;
+    ch.iron_low.z = ch.iron_high.z = ch.bright.z = ch.cut.z = ch.lift.z = ch.jumper.z = 0.0;
+    ch.cap_x = ch.cap_y = ch.bcap_x = ch.bcap_y = 0.0;
     for (dsp::SvfState* s : {&ch.snub, &ch.body, &ch.scoop, &ch.presence, &ch.depth, &ch.resonance, &ch.coil}) s->reset();
     ch.power.reset();
     ch.sag_env = 0.0;
@@ -189,9 +227,22 @@ void CascadeAmp::set_tone(const HeadKnobs& k, bool jump) noexcept SONORA_RT {
     if (moved(n.bass) || moved(n.middle) || moved(n.treble)) {
         const auto at_or_noon = [&](std::uint8_t i) { return i == kNoKnob ? 0.5 : k.pos[i]; };
         const double b = dsp::tone_stack_log_taper(at_or_noon(n.bass));
-        for (std::uint32_t c = 0; c < channels_; ++c)
-            ch_[c].stack.set(at_or_noon(n.treble), b, at_or_noon(n.middle));
+        const double t = v_.treble_log ? dsp::tone_stack_log_taper(at_or_noon(n.treble)) : at_or_noon(n.treble);
+        const double m = n.middle == kNoKnob ? v_.middle_fixed : k.pos[n.middle];
+        for (std::uint32_t c = 0; c < channels_; ++c) ch_[c].stack.set(t, b, m);
     }
+}
+
+// A capacitor from the top of the Gain pot to its wiper (cascade.h).
+void CascadeAmp::gain_capacitor(double farads, double position, double& share, double& high_pass) const noexcept
+    SONORA_RT {
+    if (!(farads > 0.0)) return;
+    const double a = dsp::tone_stack_log_taper(position);
+    // Backward Euler: the corner is far above the band at a low Gain, where
+    // it stays a stable differentiator.
+    const double t = kGainPotOhms * farads * a * (1.0 - a) * top_rate_;
+    share = v_.gain_at_noon / dsp::tone_stack_log_taper(0.5) * (1.0 - a);
+    high_pass = t / (1.0 + t);
 }
 
 void CascadeAmp::set_knobs(const HeadKnobs& k, bool jump) noexcept SONORA_RT {
@@ -203,18 +254,18 @@ void CascadeAmp::set_knobs(const HeadKnobs& k, bool jump) noexcept SONORA_RT {
     // The second pot: a channel of its own beside the first, or a volume after it.
     target_.gain2 = (v_.jumpered ? v_.gain_at_noon : 1.0) * turned(n.gain2);
     target_.master = v_.drive_at_noon * turned(n.master);
+    const bool bright_on = n.bright != kNoKnob && k.pos[n.bright] >= 0.5;
     // The bright capacitor bridges the Gain pot: all of it at 0, none at 10.
-    target_.bright = n.bright != kNoKnob && k.pos[n.bright] >= 0.5
-                         ? v_.bright_max * (1.0 - (n.gain == kNoKnob ? 0.5 : k.pos[n.gain]))
-                         : 0.0;
-    target_.cap = target_.cap_pole = 0.0;
-    if (v_.gain_cap_f > 0.0 && n.gain != kNoKnob) {
-        const double a = dsp::tone_stack_log_taper(k.pos[n.gain]);
-        // Backward Euler: the corner is far above the band at a low Gain,
-        // where it stays a stable differentiator.
-        const double t = kGainPotOhms * v_.gain_cap_f * a * (1.0 - a) * top_rate_;
-        target_.cap = v_.gain_at_noon / dsp::tone_stack_log_taper(0.5) * (1.0 - a);
-        target_.cap_pole = t / (1.0 + t);
+    target_.bright = !bright_on ? 0.0
+                     : v_.bright_cap_f > 0.0
+                         ? 1.0
+                         : v_.bright_max * (1.0 - (n.gain == kNoKnob ? 0.5 : k.pos[n.gain]));
+    target_.cap = target_.cap_pole = target_.bcap = target_.bcap_pole = 0.0;
+    if (n.gain != kNoKnob) {
+        gain_capacitor(v_.gain_cap_f, k.pos[n.gain], target_.cap, target_.cap_pole);
+        // Its weight and corner follow the pot with the switch off too, so
+        // that `bright` alone fades it in.
+        gain_capacitor(v_.bright_cap_f, k.pos[n.gain], target_.bcap, target_.bcap_pole);
     }
     if (jump) now_ = target_;
     sag_depth_ = v_.power.sag * 0.01 * k.sag;
@@ -231,8 +282,18 @@ double CascadeAmp::tick(Channel& ch, double x, const Drive& d) noexcept SONORA_R
             const double treble = ch.bright.high(v);
             ch.cap_y = d.cap_pole * (ch.cap_y + v - ch.cap_x);
             ch.cap_x = v;
-            v = v_.jumpered ? d.gain * (v + treble) + d.gain2 * v
-                            : d.gain * (v + d.bright * treble) + d.cap * ch.cap_y;
+            if (v_.bright_cap_f > 0.0) {
+                ch.bcap_y = d.bcap_pole * (ch.bcap_y + v - ch.bcap_x);
+                ch.bcap_x = v;
+                v = d.gain * v + d.cap * ch.cap_y + d.bright * d.bcap * ch.bcap_y;
+            } else if (v_.jumpered) {
+                const double first =
+                    jumper_floor_ < 1.0 ? jumper_floor_ * v + (1.0 - jumper_floor_) * ch.jumper.high(v) : v;
+                v = d.gain * (first + treble) + d.gain2 * v;
+                if (v_.gain_cap_f > 0.0) v += d.cap * ch.cap_y;
+            } else {
+                v = d.gain * (v + d.bright * treble) + d.cap * ch.cap_y;
+            }
         }
         if (k == v_.gain2_after) v *= d.gain2;
     }
@@ -262,6 +323,8 @@ void CascadeAmp::part_channels() noexcept SONORA_RT {
         to.stage[k].coupling = from.stage[k].coupling;
         to.stage[k].miller = from.stage[k].miller;
         to.stage[k].curve.copy_state(from.stage[k].curve);
+        to.stage[k].cathode = from.stage[k].cathode;
+        to.stage[k].shelf = from.stage[k].shelf;
     }
     to.stack = from.stack;
     to.iron_low = from.iron_low;
@@ -271,6 +334,9 @@ void CascadeAmp::part_channels() noexcept SONORA_RT {
     to.lift = from.lift;
     to.cap_x = from.cap_x;
     to.cap_y = from.cap_y;
+    to.bcap_x = from.bcap_x;
+    to.bcap_y = from.bcap_y;
+    to.jumper = from.jumper;
     to.snub = from.snub;
     to.body = from.body;
     to.scoop = from.scoop;
@@ -292,7 +358,8 @@ void CascadeAmp::process(float* const* io, std::uint32_t frames) noexcept SONORA
     const std::uint32_t n = frames * factor_;
     const Drive step = {(target_.gain - now_.gain) / n, (target_.gain2 - now_.gain2) / n,
                         (target_.master - now_.master) / n, 0.0,
-                        (target_.cap - now_.cap) / n, (target_.cap_pole - now_.cap_pole) / n};
+                        (target_.cap - now_.cap) / n, (target_.cap_pole - now_.cap_pole) / n,
+                        (target_.bcap - now_.bcap) / n, (target_.bcap_pole - now_.bcap_pole) / n};
     double* top[kMaxChannels] = {};
     for (std::uint32_t c = 0; c < channels_; ++c) top[c] = os_.up(c, io[c], frames);
     const std::uint32_t playing = mono_ ? 1 : channels_;
@@ -308,6 +375,8 @@ void CascadeAmp::process(float* const* io, std::uint32_t frames) noexcept SONORA
             d.master += step.master;
             d.cap += step.cap;
             d.cap_pole += step.cap_pole;
+            d.bcap += step.bcap;
+            d.bcap_pole += step.bcap_pole;
             d.bright += dsp::clamp(target_.bright - d.bright, -bright_step_, bright_step_);
             top[c][i] = level_ * tick(ch_[c], kVoltsPerFs * top[c][i], d);
         }

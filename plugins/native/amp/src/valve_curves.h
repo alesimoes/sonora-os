@@ -17,7 +17,9 @@ namespace sonora::native::amp {
 // does. What a static curve leaves out: the coupling capacitor charging on
 // that current (blocking distortion), and, for an unbypassed cathode, grid
 // current is found at the resting cathode voltage.
-bool build_triode_curve(const StageSpec& s, dsp::ValveCurve* out);
+// `rest_cathode_v`, if given: the cathode's voltage at rest, above which the
+// grid draws current.
+bool build_triode_curve(const StageSpec& s, dsp::ValveCurve* out, double* rest_cathode_v = nullptr);
 
 // One plate's swing for the drive at the grids of a push-pull pair, on the
 // composite load line: v = (Ia - Ib) Raa / 4. Odd, so its harmonics are.
