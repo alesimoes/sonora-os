@@ -22,21 +22,18 @@ std::string fixed1(double v) {
     return text;
 }
 
-bool more(const DropoutCounts& now, const DropoutCounts& said) {
-    return now.xruns > said.xruns || now.clock_steps > said.clock_steps ||
-           now.capture_overruns > said.capture_overruns ||
-           now.boundary_overruns > said.boundary_overruns ||
-           now.playback_misses > said.playback_misses;
-}
+struct Counter {
+    uint64_t DropoutCounts::*field;
+    const char* name;
+};
 
-// A counter that went back (another device opened) starts over from there.
-void lower(uint64_t& said, uint64_t now) { said = std::min(said, now); }
-
-void add(std::string& out, const char* what, uint64_t now, uint64_t said) {
-    if (now <= said) return;
-    out += std::string(" +") + std::to_string(now - said) + " " + what + " (" +
-           std::to_string(now) + " total);";
-}
+constexpr Counter kCounters[] = {
+    {&DropoutCounts::xruns, "xrun"},
+    {&DropoutCounts::clock_steps, "clock step"},
+    {&DropoutCounts::capture_overruns, "disk capture overrun"},
+    {&DropoutCounts::boundary_overruns, "take boundary overrun"},
+    {&DropoutCounts::playback_misses, "disk playback miss"},
+};
 
 }  // namespace
 
@@ -102,15 +99,45 @@ void DropoutLogger::follow_session(uint64_t now_ns) {
     opened_seen_ = opened;
 }
 
-std::string DropoutLogger::line(const DropoutCounts& now, uint64_t now_ns) const {
-    std::string out = "sonora: dropout";
-    if (sources_.wall_time) out += " at " + sources_.wall_time();
-    out += ":";
-    add(out, "xrun", now.xruns, said_.xruns);
-    add(out, "clock step", now.clock_steps, said_.clock_steps);
-    add(out, "disk capture overrun", now.capture_overruns, said_.capture_overruns);
-    add(out, "take boundary overrun", now.boundary_overruns, said_.boundary_overruns);
-    add(out, "disk playback miss", now.playback_misses, said_.playback_misses);
+void DropoutLogger::collect(uint64_t now_ns) {
+    const DropoutCounts now = sources_.counts();
+    for (const Counter& c : kCounters) {
+        const uint64_t value = now.*c.field;
+        // A counter that went back (the device closed, another opened) starts
+        // over from there; what had risen before is still held.
+        if (value > sampled_.*c.field) {
+            held_.*c.field += value - sampled_.*c.field;
+            totals_.*c.field = value;
+            if (!holding_) {
+                holding_ = true;
+                held_since_ns_ = now_ns;
+                held_at_ = sources_.wall_time ? " at " + sources_.wall_time() : std::string();
+                held_context_ = context(now_ns);
+            }
+        }
+        sampled_.*c.field = value;
+    }
+}
+
+std::string DropoutLogger::context(uint64_t now_ns) const {
+    std::string out = " " + fixed1((now_ns - opened_ns_) / 1e9) + " s after the session was opened;";
+    if (const SessionActivity* a = sources_.activity; a != nullptr && a->tick_ns() != 0) {
+        const uint64_t tick = a->tick_ns();
+        out += " " + std::to_string(a->plugins_loading()) + " plug-ins loading;";
+        out += " control thread last ran " +
+               fixed1(now_ns > tick ? (now_ns - tick) / 1e6 : 0.0) + " ms ago;";
+    }
+    if (sources_.system_load) out += " system load " + sources_.system_load() + ";";
+    return out;
+}
+
+std::string DropoutLogger::line(uint64_t now_ns) const {
+    std::string out = "sonora: dropout" + held_at_ + ":";
+    for (const Counter& c : kCounters) {
+        if (held_.*c.field == 0) continue;
+        out += " +" + std::to_string(held_.*c.field) + " " + c.name + " (" +
+               std::to_string(totals_.*c.field) + " total);";
+    }
     if (block_ != 0 && sources_.sample_rate != 0) {
         out += " block " + std::to_string(block_) + " frames at " +
                std::to_string(sources_.sample_rate) + " Hz (" +
@@ -120,14 +147,7 @@ std::string DropoutLogger::line(const DropoutCounts& now, uint64_t now_ns) const
     } else {
         out += " no audio block yet;";
     }
-    out += " " + fixed1((now_ns - opened_ns_) / 1e9) + " s after the session was opened;";
-    if (const SessionActivity* a = sources_.activity; a != nullptr && a->tick_ns() != 0) {
-        const uint64_t tick = a->tick_ns();
-        out += " " + std::to_string(a->plugins_loading()) + " plug-ins loading;";
-        out += " control thread last ran " +
-               fixed1(now_ns > tick ? (now_ns - tick) / 1e6 : 0.0) + " ms ago;";
-    }
-    if (sources_.system_load) out += " system load " + sources_.system_load() + ";";
+    out += held_context_;
     if (const uint64_t lost = tap_.untraced(); lost != 0) {
         out += " " + std::to_string(lost) + " blocks untraced;";
     }
@@ -139,16 +159,15 @@ void DropoutLogger::poll(uint64_t now_ns, bool flush) {
     drain(now_ns);
     follow_session(now_ns);
     if (!sources_.counts) return;
-    const DropoutCounts now = sources_.counts();
-    lower(said_.xruns, now.xruns);
-    lower(said_.clock_steps, now.clock_steps);
-    lower(said_.capture_overruns, now.capture_overruns);
-    lower(said_.boundary_overruns, now.boundary_overruns);
-    lower(said_.playback_misses, now.playback_misses);
-    if (!more(now, said_)) return;
-    if (!flush && said_ns_ != 0 && now_ns - said_ns_ < kLineEveryNs) return;
-    if (sources_.write) sources_.write(line(now, now_ns));
-    said_ = now;
+    collect(now_ns);
+    if (!holding_) return;
+    if (!flush && (now_ns - held_since_ns_ < kHoldNs ||
+                   (said_ns_ != 0 && now_ns - said_ns_ < kLineEveryNs))) {
+        return;
+    }
+    if (sources_.write) sources_.write(line(now_ns));
+    held_ = DropoutCounts{};
+    holding_ = false;
     said_ns_ = now_ns;
 }
 

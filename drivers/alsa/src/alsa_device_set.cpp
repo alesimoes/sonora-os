@@ -2,6 +2,7 @@
 #include "sonora/alsa_device_set.h"
 
 #include <algorithm>
+#include <atomic>
 #include <array>
 #include <chrono>
 
@@ -46,7 +47,10 @@ struct AlsaDeviceSet::Impl {
     // Fixed from open(); read by any thread through the accessors.
     std::array<std::unique_ptr<alsa_set::SetStream>, backend::kMaxDevices> streams;
     std::array<std::string, backend::kMaxDevices> cards;
-    uint32_t count = 0;
+    // Atomic, and the xrun counts outside the streams: other threads read
+    // xruns() while close_all() destroys them.
+    std::atomic<uint32_t> count{0};
+    std::array<std::atomic<uint32_t>, backend::kMaxDevices> xrun_counts{};
     uint32_t rate = 0;
     uint32_t period = 0;
     bool active = false;
@@ -102,6 +106,7 @@ struct AlsaDeviceSet::Impl {
             if (s) s->stop();
         }
         for (auto& s : streams) s.reset();
+        for (auto& x : xrun_counts) x.store(0, std::memory_order_release);
         for (auto& c : cards) c.clear();
         count = 0;
         period = 0;
@@ -132,7 +137,8 @@ struct AlsaDeviceSet::Impl {
                     std::to_string(required_rate) + " Hz";
             return nullptr;
         }
-        return std::make_unique<alsa_set::SetStream>(std::move(dev), got, index, options.rt_priority);
+        return std::make_unique<alsa_set::SetStream>(std::move(dev), got, index, options.rt_priority,
+                                                     xrun_counts[index]);
     }
 };
 
@@ -254,7 +260,7 @@ uint64_t AlsaDeviceSet::frames(uint32_t device) const noexcept {
 }
 
 uint32_t AlsaDeviceSet::xruns(uint32_t device) const noexcept {
-    return device < impl_->count ? impl_->streams[device]->xruns() : 0;
+    return device < impl_->count ? impl_->xrun_counts[device].load(std::memory_order_acquire) : 0;
 }
 
 DeviceState AlsaDeviceSet::state(uint32_t device) const noexcept {

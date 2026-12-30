@@ -65,6 +65,9 @@ public:
     // A broken device can report thousands: one line a second, with the sum.
     static constexpr uint64_t kLineEveryNs = 1'000'000'000;
     static constexpr uint32_t kPollMs = 20;
+    // A backend counts an xrun before the callback that was late has run, so
+    // a line waits for that block's stamp.
+    static constexpr uint64_t kHoldNs = 100'000'000;
 
     DropoutLogger(BlockStampTap& tap, DropoutLogSources sources);
     ~DropoutLogger();
@@ -72,10 +75,11 @@ public:
     DropoutLogger& operator=(const DropoutLogger&) = delete;
 
     void start();
-    // Writes what is still held back.
+    // Writes what is still held back. Call before the backend is deactivated:
+    // its counts are read here.
     void stop();
     // One pass, `now_ns` on the steady clock. The thread's; a test's when the
-    // thread is not running. `flush` ignores the once-a-second limit.
+    // thread is not running. `flush` writes now, held back or not.
     void poll(uint64_t now_ns, bool flush = false);
 
 private:
@@ -90,12 +94,21 @@ private:
 
     void drain(uint64_t now_ns);
     void follow_session(uint64_t now_ns);
-    std::string line(const DropoutCounts& now, uint64_t now_ns) const;
+    void collect(uint64_t now_ns);
+    // What was going on when the first dropout of a line was seen.
+    std::string context(uint64_t now_ns) const;
+    std::string line(uint64_t now_ns) const;
     uint64_t worst_gap_ns(uint64_t now_ns) const;
 
     BlockStampTap& tap_;
     const DropoutLogSources sources_;
-    DropoutCounts said_;
+    DropoutCounts sampled_;  // the counters at the last poll
+    DropoutCounts held_;     // risen since the last line
+    DropoutCounts totals_;   // each counter as it last rose
+    bool holding_ = false;
+    uint64_t held_since_ns_ = 0;
+    std::string held_at_;
+    std::string held_context_;
     std::array<Gap, kSlots> gaps_{};
     uint64_t last_stamp_ns_ = 0;
     uint32_t block_ = 0;

@@ -1230,6 +1230,7 @@ static int run_engine(int argc, char** argv, uint32_t& restart_rate, bool& resta
                                     capture_device, arm_all, arm_tracks);
         engine.shutdown();
         sonora::arm_exit_watchdog(kTeardownSeconds, kTeardownHung);
+        dropout_log->stop();
         audio->deactivate();
         engine.server().after_deactivate();
         return rc;
@@ -1394,6 +1395,7 @@ static int run_engine(int argc, char** argv, uint32_t& restart_rate, bool& resta
                      region_error.c_str());
         session.stop();
         sonora::arm_exit_watchdog(kTeardownSeconds, kTeardownHung);
+        dropout_log->stop();
         audio->deactivate();
         return 1;
     }
@@ -1531,6 +1533,7 @@ static int run_engine(int argc, char** argv, uint32_t& restart_rate, bool& resta
                     static_cast<unsigned>(session.disk().checkpoints()));
     }
     sonora::arm_exit_watchdog(kTeardownSeconds, kTeardownHung);
+    dropout_log->stop();
     audio->deactivate();
     server.after_deactivate();
     // The folder in use now: a Load moves the session from cfg.dir.

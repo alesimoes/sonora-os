@@ -20,9 +20,9 @@ namespace sonora::alsa_set {
 class SetStream {
 public:
     // `duplex` already open as `info`. Every buffer the thread uses is sized
-    // here.
+    // here. `xruns` is this device's count and outlives the stream.
     SetStream(std::unique_ptr<alsa::Duplex> duplex, const alsa::DuplexInfo& info, uint32_t index,
-              int rt_priority);
+              int rt_priority, std::atomic<uint32_t>& xruns);
     ~SetStream();
     SetStream(const SetStream&) = delete;
     SetStream& operator=(const SetStream&) = delete;
@@ -36,7 +36,6 @@ public:
     const alsa::DuplexInfo& info() const { return info_; }
     // Any thread.
     uint64_t frames() const noexcept { return frames_.load(std::memory_order_acquire); }
-    uint32_t xruns() const noexcept { return xruns_.load(std::memory_order_acquire); }
     backend::DeviceState state() const noexcept {
         return static_cast<backend::DeviceState>(state_.load(std::memory_order_acquire));
     }
@@ -66,7 +65,7 @@ private:
     std::thread thread_;
     std::atomic<bool> stop_{false};
     std::atomic<uint64_t> frames_{0};
-    std::atomic<uint32_t> xruns_{0};
+    std::atomic<uint32_t>& xruns_;  // the set's, so it outlives this stream
     std::atomic<uint32_t> state_{0};
     std::atomic<uint64_t> last_ns_{0};
     std::atomic<int> rt_granted_{0};

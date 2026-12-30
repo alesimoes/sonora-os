@@ -30,8 +30,9 @@ uint64_t steady_ns() noexcept {
 }  // namespace
 
 SetStream::SetStream(std::unique_ptr<alsa::Duplex> duplex, const alsa::DuplexInfo& info,
-                     uint32_t index, int rt_priority)
-    : duplex_(std::move(duplex)), info_(info), index_(index), rt_priority_(rt_priority) {
+                     uint32_t index, int rt_priority, std::atomic<uint32_t>& xruns)
+    : duplex_(std::move(duplex)), info_(info), index_(index), rt_priority_(rt_priority),
+      xruns_(xruns) {
     const std::size_t period = info_.period_frames;
     in_planar_.assign(static_cast<std::size_t>(info_.in_channels) * period, 0.0f);
     out_planar_.assign(static_cast<std::size_t>(info_.out_channels) * period, 0.0f);

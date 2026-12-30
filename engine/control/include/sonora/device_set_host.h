@@ -136,7 +136,8 @@ private:
     uint32_t rate_ = 0;
     uint32_t max_period_ = 0;
     clock_domain::ServoConfig servo_;
-    bool open_ = false;
+    // Read by the threads that ask the backend for its xruns.
+    std::atomic<bool> open_{false};
 
     // Sized by open(); the audio thread only writes through them.
     uint32_t device_[kMaxAlignedDevices] = {};

@@ -350,7 +350,42 @@ void deactivate_stops_every_thread() {
 
 }  // namespace
 
+// The dropout log and the state publisher read xrun counts from their own
+// threads while the control thread lets the set go and opens it again.
+void xruns_are_read_across_close_and_reopen() {
+    std::vector<Unit> units{{usb_card(1, "UMC1820"), fast_state()},
+                            {usb_card(2, "UMC1820_1"), fast_state()}};
+    auto set = make_set(units);
+    std::atomic<bool> done{false};
+    std::atomic<uint64_t> reads{0};
+    std::thread reader([&] {
+        while (!done.load(std::memory_order_relaxed)) {
+            for (uint32_t d = 0; d < sonora::backend::kMaxDevices; ++d) {
+                CHECK(set->xruns(d) == 0);
+            }
+            reads.fetch_add(1, std::memory_order_relaxed);
+        }
+    });
+    CHECK(wait_for([&] { return reads.load() > 0; }));
+    for (int turn = 0; turn < 2000; ++turn) {
+        const auto present = set->enumerate();
+        DeviceSetConfig config;
+        config.master = present[0].id;
+        config.followers = {present[1].id};
+        config.required_rate = 48000;
+        Master master;
+        Follower follower;
+        const std::vector<DeviceStream*> followers{&follower};
+        std::string error;
+        CHECK(set->open(config, master, followers, error));
+        set->deactivate();   // the next open() destroys the streams
+    }
+    done = true;
+    reader.join();
+}
+
 int main() {
+    xruns_are_read_across_close_and_reopen();
     enumerate_by_unit_key();
     refusals();
     runs_both_directions_and_losses();

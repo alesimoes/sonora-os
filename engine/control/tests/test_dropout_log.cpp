@@ -86,6 +86,7 @@ void an_xrun_is_written_with_its_context() {
     run_block(r.tap, 16054 * kMs);
     r.counts.xruns = 1;
     r.log.poll(16100 * kMs);
+    r.log.poll(16200 * kMs);
     CHECK(r.lines.size() == 1);
     const std::string& l = r.lines[0];
     CHECK(has(l, "at 12:00:00"));
@@ -103,8 +104,10 @@ void a_burst_is_one_line_a_second_and_the_rest_at_the_end() {
     Rig r;
     r.counts.capture_overruns = 2;
     r.log.poll(1000 * kMs);
+    r.log.poll(1100 * kMs);
     r.counts.capture_overruns = 5;
-    r.log.poll(1020 * kMs);
+    r.log.poll(1120 * kMs);
+    r.log.poll(1300 * kMs);
     CHECK(r.lines.size() == 1);
     r.log.poll(2100 * kMs);
     CHECK(r.lines.size() == 2);
@@ -119,17 +122,48 @@ void a_counter_that_starts_over_is_followed() {
     Rig r;
     r.counts.xruns = 9;
     r.log.poll(1000 * kMs);
+    r.log.poll(1100 * kMs);
     r.counts.xruns = 0;
     r.log.poll(3000 * kMs);
     r.counts.xruns = 1;
     r.log.poll(5000 * kMs);
+    r.log.poll(5100 * kMs);
     CHECK(r.lines.size() == 2);
     CHECK(has(r.lines[1], "+1 xrun (1 total)"));
+}
+
+// A backend counts an xrun before the callback that was late has run.
+void the_line_waits_for_the_late_block() {
+    Rig r;
+    run_block(r.tap, 1000 * kMs);
+    r.log.poll(1000 * kMs);
+    r.counts.xruns = 1;
+    r.log.poll(1020 * kMs);
+    CHECK(r.lines.empty());
+    run_block(r.tap, 1064 * kMs);
+    r.log.poll(1064 * kMs);
+    r.log.poll(1200 * kMs);
+    CHECK(r.lines.size() == 1);
+    CHECK(has(r.lines[0], "worst callback gap 64.0 ms"));
+}
+
+// The device closes, and its count with it, before the line was written.
+void a_held_line_outlives_its_counter() {
+    Rig r;
+    r.counts.xruns = 2;
+    r.log.poll(1000 * kMs);
+    r.counts.xruns = 0;
+    r.log.poll(1020 * kMs);
+    r.log.poll(1200 * kMs);
+    CHECK(r.lines.size() == 1);
+    CHECK(has(r.lines[0], "+2 xrun (2 total)"));
 }
 
 }  // namespace
 
 int main() {
+    the_line_waits_for_the_late_block();
+    a_held_line_outlives_its_counter();
     full_ring_counts_and_still_runs_the_engine();
     quiet_run_writes_nothing();
     an_xrun_is_written_with_its_context();
