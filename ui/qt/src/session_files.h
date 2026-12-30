@@ -114,7 +114,8 @@ QString autosave_file_of(const QString& file);
 
 // Whether that autosave is there and newer than the file just opened, whose
 // save_generation is `generation` (session-format.md, "Autosave": offered,
-// never applied silently). False for the autosave itself.
+// never applied silently). False for one written before the file, and for
+// the autosave itself.
 bool newer_autosave(const QString& file, uint64_t generation, QString& autosave);
 
 }  // namespace sonora::ui

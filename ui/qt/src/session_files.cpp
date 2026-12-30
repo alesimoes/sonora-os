@@ -351,6 +351,9 @@ bool newer_autosave(const QString& file, uint64_t generation, QString& autosave)
     bool found = false;
     for (const QString& candidate : {autosave_file_of(file), legacy_autosave_file_of(file)}) {
         if (QFileInfo(candidate).absoluteFilePath() == QFileInfo(file).absoluteFilePath()) continue;
+        // The engine's rule: a writer that did not count its generation must
+        // not make an autosave from before its save look newer.
+        if (QFileInfo(candidate).lastModified() < QFileInfo(file).lastModified()) continue;
         QFile in(candidate);
         if (!in.open(QIODevice::ReadOnly)) continue;
         const QByteArray bytes = in.readAll();

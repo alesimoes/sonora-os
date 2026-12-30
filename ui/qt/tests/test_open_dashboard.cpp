@@ -4,6 +4,7 @@
 // track count and date, a session whose audio is gone says how many files,
 // an unreadable file is listed with the reason instead of vanishing, and
 // "remove from list" hides the row without touching the folder.
+#include <QDateTime>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -17,6 +18,7 @@
 
 #include "open_dashboard_fixture.h"
 #include "peak_source.h"
+#include "session_files.h"
 #include "session_listing.h"
 #include "session_model.h"
 #include "timeline_document.h"
@@ -183,6 +185,38 @@ int versions_lists_the_files_and_backups_newest_first() {
     return 0;
 }
 
+bool written_at(const QString& file, const QDateTime& at) {
+    QFile f(file);
+    return f.open(QIODevice::ReadWrite) && f.setFileTime(at, QFileDevice::FileModificationTime);
+}
+
+// 2026-12-25: an autosave from before the last save declared the higher
+// generation. The engine opens the file then, so the list must not offer it.
+int an_autosave_written_before_the_file_is_not_offered_as_newer() {
+    QTemporaryDir dir;
+    const QString file = ui::testing::save_listed_session(dir.path(), "Mix", 48000, 2, false);
+    CHECK(!file.isEmpty());
+    std::string bytes, why;
+    model::Loaded loaded;
+    CHECK(read_session_file(file, bytes, loaded, why));
+    const QString autosave = autosave_file_of(file);
+    CHECK(QDir().mkpath(QFileInfo(autosave).absolutePath()));
+    QFile out(autosave);
+    CHECK(out.open(QIODevice::WriteOnly));
+    std::string ahead;
+    CHECK(model::serialize(loaded.snapshot, model::WriteInfo{"test", loaded.save_generation + 1}, ahead, why));
+    CHECK(out.write(ahead.data(), static_cast<qint64>(ahead.size())) == static_cast<qint64>(ahead.size()));
+    out.close();
+
+    const QDateTime saved = QFileInfo(file).lastModified();
+    CHECK(written_at(autosave, saved.addSecs(60)));
+    CHECK(list_session_versions(file).size() == 2 && list_session_versions(file)[1].restore);
+    CHECK(written_at(autosave, saved.addSecs(-720)));
+    CHECK(list_session_versions(file).size() == 1);
+    CHECK(QFileInfo(autosave).isFile());
+    return 0;
+}
+
 int a_folder_means_its_session() {
     QTemporaryDir dir;
     const QString file = ui::testing::save_listed_session(dir.path(), "Mix", 48000, 2, false);
@@ -206,6 +240,7 @@ int main(int argc, char** argv) {
     if (remove_from_list_hides_the_row_and_keeps_the_folder() != 0) return 1;
     if (a_session_from_elsewhere_stays_in_the_list() != 0) return 1;
     if (versions_lists_the_files_and_backups_newest_first() != 0) return 1;
+    if (an_autosave_written_before_the_file_is_not_offered_as_newer() != 0) return 1;
     if (a_folder_means_its_session() != 0) return 1;
     std::printf("open dashboard: ok\n");
     return 0;
