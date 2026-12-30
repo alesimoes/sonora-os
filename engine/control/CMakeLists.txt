@@ -12,6 +12,7 @@ add_library(sonora_control STATIC
   src/group_arm.cpp
   src/varispeed_command.cpp
   src/state_publisher.cpp
+  src/dropout_log.cpp
   src/engine_control_server.cpp
   src/engine_control_server_clients.cpp
   src/engine_control_server_dispatch.cpp
@@ -223,6 +224,11 @@ add_test(NAME autosave_restore COMMAND test_autosave_restore)
 # Bounded waits on the saver thread under the fake backend's real-time pace.
 set_tests_properties(autosave_restore PROPERTIES RUN_SERIAL TRUE)
 set_property(TEST autosave_restore APPEND PROPERTY LABELS timing)
+
+# The dropout log: the audio thread's hand-off and the lines made of it.
+add_executable(test_dropout_log tests/test_dropout_log.cpp)
+target_link_libraries(test_dropout_log PRIVATE sonora_control Threads::Threads)
+add_test(NAME dropout_log COMMAND test_dropout_log)
 
 # The machine's round trip kept per device, rate and period (ADR-0019,
 # update of 2026-10-26).

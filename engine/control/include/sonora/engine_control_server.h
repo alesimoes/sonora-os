@@ -90,6 +90,7 @@
 #include "sonora/render_in_place.h"
 #include "sonora/consolidate_job.h"
 #include "sonora/curve_repeat.h"
+#include "sonora/dropout_log.h"
 #include "sonora/machine_latency.h"
 #include "sonora/model/operations.h"
 #include "sonora/model/preset_step.h"
@@ -162,6 +163,8 @@ public:
         // 100 Hz: inside the 100 Hz - 1 kHz the measurement found clean,
         // and the meters' ballistics need no more.
         uint64_t publish_period_ns = 10'000'000;
+        // Told every tick what is being opened, for the dropout log.
+        SessionActivity* activity = nullptr;
         // Asked before every take (session_commands.h).
         MayRecord may_record;
         // What the wiring layer keeps an eye on (inputs, the device

@@ -38,6 +38,7 @@
 #include "sonora/engine_control_server.h"
 #include "sonora/engine_settings_store.h"
 #include "sonora/record_folder.h"
+#include "sonora/dropout_wiring.h"
 #include "sonora/exit_watchdog.h"
 #include "sonora/alsa_backend.h"
 #include "sonora/fake_backend.h"
@@ -1038,6 +1039,10 @@ static int run_engine(int argc, char** argv, uint32_t& restart_rate, bool& resta
     // Off until sync.ltc.set; declared before the backend, which it outlives.
     sonora::sync::LtcChannelTap ltc_tap(cfg.sample_rate, cfg.sample_rate / 20);
     sonora::sync::LtcTapCallback callback(session, ltc_tap);
+    // Outermost: every block the backend delivers reaches the dropout log.
+    sonora::BlockStampTap stamps(callback);
+    sonora::SessionActivity activity;
+    control.activity = &activity;
     // Declared after the session, so it is destroyed first: its destructor
     // deactivates, and the callback never outlives what it calls into.
     // The one backend the engine keeps; the stream moves between real ones
@@ -1083,7 +1088,7 @@ static int run_engine(int argc, char** argv, uint32_t& restart_rate, bool& resta
         std::max({2u, probe_output, output_ports}), cfg.sample_rate, capture_device,
         output_device};
     const auto audio_from = std::chrono::steady_clock::now();
-    bool opened = audio->open(backend_config, callback, backend_error);
+    bool opened = audio->open(backend_config, stamps, backend_error);
     // A force an engine left when it was killed (ADR-0270) holds the server
     // at its session's rate; this engine was not started to keep it.
     if (!opened && server_rate && forced_at_start == 0 && rate_refusal(backend_error)) {
@@ -1093,7 +1098,7 @@ static int run_engine(int argc, char** argv, uint32_t& restart_rate, bool& resta
         for (int i = 0; i < 150 && !graph_runs_at(backend_name, cfg.sample_rate); ++i) {
             std::this_thread::sleep_for(std::chrono::milliseconds(20));
         }
-        opened = audio->open(backend_config, callback, backend_error);
+        opened = audio->open(backend_config, stamps, backend_error);
     }
     if (!opened || !audio->activate(backend_error)) {
         std::fprintf(stderr, "sonora: %s\n", backend_error.c_str());
@@ -1155,6 +1160,8 @@ static int run_engine(int argc, char** argv, uint32_t& restart_rate, bool& resta
         return 2;
     }
     session.disk().start();
+    const std::unique_ptr<sonora::DropoutLogger> dropout_log =
+        sonora::start_dropout_log(stamps, session, *audio, activity, cfg.sample_rate);
     // Separate from the capture writer: a slow read never delays a drain.
     session.reader().start();
 

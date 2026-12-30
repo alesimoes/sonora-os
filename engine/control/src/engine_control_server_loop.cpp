@@ -338,6 +338,13 @@ void EngineControlServer::tick() {
     if (!held_plays_.empty() && !plugins_loading()) release_plays(false);
 
     follow_audio_loss();
+    if (opts_.activity != nullptr) {
+        opts_.activity->tick(session_.folder().get(), hosting_ ? hosting_->loading() : 0,
+                             static_cast<uint64_t>(
+                                 std::chrono::duration_cast<std::chrono::nanoseconds>(
+                                     std::chrono::steady_clock::now().time_since_epoch())
+                                     .count()));
+    }
 
     // Writing stops at a full disk or the 4 GB limit while the transport
     // still says REC, so the failure is shown the moment the disk thread
