@@ -28,8 +28,10 @@ void AmpImpl::prepare_head_off(std::uint32_t latency) {
 }
 
 void AmpImpl::on_param(std::uint32_t index, bool jump) noexcept {
-    if (index == kHeadOn) switch_.set(value(kHeadOn) >= 0.5f, jump);
-    else if (index == kCabLowCut || index == kCabHighCut) move_cut(index, jump);
+    if (index == kHeadOn) {
+        switch_.set(value(kHeadOn) >= 0.5f, jump);
+        rest_cabinet();  // a jump to on passes no block that would
+    } else if (index == kCabLowCut || index == kCabHighCut) move_cut(index, jump);
 }
 
 void AmpImpl::mix_head_off(float* const* wet, float* const* bare, std::uint32_t frames) noexcept {
@@ -50,6 +52,7 @@ void AmpImpl::mix_head_off(float* const* wet, float* const* bare, std::uint32_t 
     if (shared) return;
     for (std::uint32_t c = 0; c < chs; ++c)
         for (std::uint32_t i = 0; i < frames; ++i) wet[c][i] += bare[c][i];
+    rest_cabinet();  // the last block before the amplifier is alone
 }
 
 }  // namespace sonora::native::amp

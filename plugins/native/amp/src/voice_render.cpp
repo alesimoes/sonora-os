@@ -148,6 +148,7 @@ void AmpImpl::render_voice(const float* const* in, float* const* out, std::uint3
         }
         if (!plain) mix_head_off(io, rest, n);
         else if (head_active_ && cab_active_) play_cabinet(io, n);
+        else idle_cabinet();
         for (std::uint32_t i = 0; i < n; ++i) {
             const double og = dsp::db_to_gain(smoother(kOutput).next());
             const double mx = smoother(kMix).next() * 0.01;

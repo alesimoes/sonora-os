@@ -7,8 +7,8 @@ Os nomes de menus e botões aparecem em inglês, como na tela.
 ## O que é
 
 O Tone Match recebe uma gravação de referência e a sua guitarra limpa (DI) e
-procura os ajustes dos processadores do próprio Sonora (EQ, saturador, amp,
-caixa, EQ) até a DI soar mais perto da referência. O resultado é uma cadeia de
+procura os ajustes dos processadores do próprio Sonora (EQ, saturador, AS Amp como amplificador, AS Amp com Head
+desligado como caixa, EQ) até a DI soar mais perto da referência. O resultado é uma cadeia de
 inserts comuns, com valores visíveis. Roda nesta máquina, sem internet
 (ADR-0309).
 

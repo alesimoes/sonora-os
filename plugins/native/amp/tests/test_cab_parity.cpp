@@ -193,6 +193,52 @@ int hands_over_live() {
     return 0;
 }
 
+// A voice with no cabinet of its own and its head on never plays the loaded
+// response: a second load must still be taken, not answered Busy.
+int loads_while_resting(float voice) {
+    const auto first = response(3), second = response(11);
+    auto p = amp_at({{"voice", voice}, {"cab_box", 1}}, &first);
+    const Chans x = noise(4800, 2);
+    render(*p, x);
+    CHECK(p->load_ir(second.data(), second.size(), 44100.0) == Amp::LoadResult::Ok);
+    render(*p, x);
+    CHECK(p->load_ir(first.data(), first.size(), 44100.0) == Amp::LoadResult::Ok);
+    render(*p, x);
+    CHECK(p->load_ir(second.data(), second.size(), 44100.0) == Amp::LoadResult::Ok);
+    render(*p, x);
+    // Head off, the last one loaded is what plays.
+    p->set_param(amp::kHeadOn, 0.0f);
+    p->reset();
+    auto fresh = amp_at({{"voice", voice}, {"cab_box", 1}, {"head_on", 0}}, &second);
+    const Chans y = render(*p, x);
+    CHECK(apart(y, render(*fresh, x), 0) < 1e-6);
+    return 0;
+}
+
+// Head off, on again long enough to rest the cabinet, then off into silence:
+// what was in a long response before is not played again.
+int no_stale_tail(float voice, bool jump) {
+    std::vector<float> ir(22050);  // 0.5 s, far past the switch's tail
+    const auto h = response(3);
+    for (std::size_t n = 0; n < ir.size(); ++n)
+        ir[n] = h[200 + n % 1400] * static_cast<float>(std::exp(-static_cast<double>(n) / 8000.0));
+    auto p = amp_at({{"voice", voice}, {"cab_box", 1}, {"head_on", 0}}, &ir);
+    render(*p, noise(24000, 2));
+    const Chans silence(2, std::vector<float>(24000, 0.0f));
+    const ParamEvent on{0, amp::kHeadOn, 1.0f}, off{0, amp::kHeadOn, 0.0f};
+    if (jump) p->set_param(amp::kHeadOn, 1.0f);
+    render(*p, silence, &on, jump ? 0 : 1);
+    if (jump) p->set_param(amp::kHeadOn, 0.0f);
+    const Chans y = render(*p, silence, &off, jump ? 0 : 1);
+    double peak = 0.0;
+    // Past the crossfade out of the amplifier, whose own idle noise it carries.
+    for (const auto& c : y)
+        for (std::size_t n = 2400; n < c.size(); ++n) peak = std::max(peak, static_cast<double>(std::fabs(c[n])));
+    std::printf("voice %.0f, %s: tail after a rest %.2e\n", voice, jump ? "set" : "event", peak);
+    CHECK(peak < 1e-4);
+    return 0;
+}
+
 // The cuts follow automation on both kinds of cabinet, without allocating.
 int cuts_move(float box) {
     auto p = amp_at({{"head_on", 0}, {"cab_box", box}});
@@ -250,6 +296,7 @@ int an_older_state_keeps_the_shape() {
 
 int main() {
     if (appended() || matches_the_cabinet() || hands_over_live() || cuts_move(0) || cuts_move(1) ||
+        loads_while_resting(0) || loads_while_resting(3) || no_stale_tail(0, false) || no_stale_tail(3, true) ||
         heads_take_a_response() || curve() || an_older_state_keeps_the_shape())
         return 1;
     std::printf("amp cabinet parity: ok\n");

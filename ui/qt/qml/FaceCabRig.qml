@@ -101,8 +101,15 @@ Item {
     function pickCabinet(i) {
         const shape = i <= shapeNames.length
         const box = shape ? 0 : i === cabinetNames.length - 1 ? 1 : i - shapeNames.length + 1
-        if (shape && face.now("cab_shape").step !== i) face.pick("cab_shape", i)
-        if (face.now("cab_box").step !== box) face.pick("cab_box", box)
+        const picks = []
+        if (shape && face.now("cab_shape").step !== i) picks.push(["cab_shape", i])
+        if (face.now("cab_box").step !== box) picks.push(["cab_box", box])
+        if (picks.length === 1) face.pick(picks[0][0], picks[0][1])
+        if (picks.length < 2) return
+        // Both in one gesture, so one undo.
+        face.begin()
+        for (const [key, step] of picks) face.move(key, step / Math.max(1, face.spec(key).labels.length - 1))
+        face.end()
     }
 
     objectName: "faceCabRig"

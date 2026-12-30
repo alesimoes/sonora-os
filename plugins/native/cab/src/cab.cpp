@@ -194,6 +194,20 @@ protected:
         return r;
     }
 
+public:
+    void take_pending() noexcept SONORA_RT override {
+        dsp::ConvolutionKernel* n = pending_.load(std::memory_order_acquire);
+        if (n != nullptr) {
+            dsp::ConvolutionKernel* old = cur_;
+            cur_ = n;
+            pending_.store(nullptr, std::memory_order_relaxed);
+            idle_.store(old, std::memory_order_release);
+            for (auto& c : conv_) c.reset();
+        }
+        phase_ = Phase::Steady;
+        fpos_ = 0;
+    }
+
 protected:
     bool on_prepare() override {
         std::lock_guard<std::mutex> lock(load_mutex_);

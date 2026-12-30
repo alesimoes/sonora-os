@@ -4,7 +4,8 @@
 //                [--class guitar|kick|snare] [--isolate none|hpss|ml]
 //                [--out report.json]                              (ADR-0309)
 //
-// Moves a chain of our own native processors (eq, saturator, amp, cab) until
+// Moves a chain of our own native processors (eq, saturator, amp, the amp again
+// as the cabinet) until
 // the operator's DI, played through it, measures like the reference region
 // (5-30 s where the guitar is exposed). The reference is read and closed;
 // only the measures are reported, labelled by its file name as given. No

@@ -3,7 +3,8 @@
 ## What it is
 
 Tone Match takes a reference recording and your own clean guitar (a DI), and
-searches the settings of Sonora's own processors (EQ, saturator, amp, cab, EQ)
+searches the settings of Sonora's own processors (EQ, saturator, AS Amp as the amplifier, AS Amp with
+Head off as the cabinet, EQ)
 until the DI sounds closer to the reference. The result is a chain of ordinary
 inserts with visible values. It runs offline on this machine, with no network
 (ADR-0309).

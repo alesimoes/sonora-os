@@ -112,9 +112,14 @@ private:
     // (cab_active_) or the reason; prepare()'s, load_mutex_ held.
     const char* start_cabinet(const cabinets::Rig& r);
     // Audio thread.
-    void play_cabinet(float* const* io, std::uint32_t frames) noexcept;
-    void reset_cabinet() noexcept;
-    void move_cut(std::uint32_t index, bool jump) noexcept;
+    void play_cabinet(float* const* io, std::uint32_t frames) noexcept SONORA_RT;
+    void reset_cabinet() noexcept SONORA_RT;
+    void move_cut(std::uint32_t index, bool jump) noexcept SONORA_RT;
+    // A cabinet that only the bare input plays rests while the amplifier is
+    // alone: it is left empty, so nothing old is heard when it plays again.
+    void rest_cabinet() noexcept SONORA_RT;
+    // Each block the cabinet is not played.
+    void idle_cabinet() noexcept SONORA_RT;
     bool load_ir_file(const std::string& path, std::string& error);  // file_mutex_ held
     LoadResult clear_ir();
 

@@ -151,3 +151,13 @@ with a message.
 - PR-B fills the seams; no header here changes for guitar.
 - Nothing here is reachable from a `process`; the applied plugins keep
   their CPU classes.
+
+## Amendment 2026-12-29: the cabinet step is AS Amp with its head off
+
+AS Cab is no longer offered for insert. The guitar chain template is now
+`eq -> saturator -> amp[capture] -> amp[head off, IR] -> eq`. A cabinet step
+is an `amp` step with `head_on` 0 (`chain_proposal.h`, `cabinet_step`); it
+carries no `capture_id`, and an `ir_id` only with `cab_box` at own (1). A
+proposal naming `cab` is refused against the new template. With no IR the step
+plays a cabinet (the built-in response or a computed one), where a bare AS Cab
+passed the signal through.

@@ -129,6 +129,11 @@ public:
     // as load_ir(). Control threads.
     virtual LoadResult clear_ir() = 0;
 
+    // For an owner that leaves process() uncalled for a while (AS Amp with its
+    // cabinet resting): a waiting response is taken over at once, with no dip,
+    // as nothing is heard. Without it the next load stays Busy. Audio thread.
+    virtual void take_pending() noexcept SONORA_RT = 0;
+
     // True while the built-in response is the one held (nothing loaded into a
     // cabinet made with it). Control threads.
     virtual bool builtin() const = 0;

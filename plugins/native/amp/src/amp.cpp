@@ -221,6 +221,7 @@ void AmpImpl::render(const float* const* in, float* const* out, const float* con
             mono_[i] = static_cast<float>(s * inv_chs * gain);
             dry_pos_ = read;
         }
+        if (plain) idle_cabinet();
         if (chain != nullptr && restart) chain->reset();
         if (chain != nullptr && runs) chain->process(mono_.data(), wet_.data(), seg);
         const float trim = value(kNormalise) >= 0.5f ? cur_->trim : 1.0f;

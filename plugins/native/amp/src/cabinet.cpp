@@ -51,14 +51,14 @@ const char* AmpImpl::start_cabinet(const cabinets::Rig& r) {
     return nullptr;
 }
 
-void AmpImpl::move_cut(std::uint32_t index, bool jump) noexcept {
+void AmpImpl::move_cut(std::uint32_t index, bool jump) noexcept SONORA_RT {
     if (!box_) return;  // cab_'s cuts read the smoothers
     const bool low = index == kCabLowCut;
     if (jump) box_->set_param(low ? cab::kLowCut : cab::kHighCut, value(index));
     else (low ? low_moved_ : high_moved_) = true;
 }
 
-void AmpImpl::play_cabinet(float* const* io, std::uint32_t frames) noexcept {
+void AmpImpl::play_cabinet(float* const* io, std::uint32_t frames) noexcept SONORA_RT {
     const std::uint32_t chs = channels();
     float* at[kMaxChannels] = {io[0], io[chs - 1]};
     if (box_) {
@@ -81,13 +81,21 @@ void AmpImpl::play_cabinet(float* const* io, std::uint32_t frames) noexcept {
     }
 }
 
-void AmpImpl::reset_cabinet() noexcept {
+void AmpImpl::reset_cabinet() noexcept SONORA_RT {
     if (box_) {
         box_->reset();
         return;
     }
     cab_.reset();
     cuts_.reset();
+}
+
+void AmpImpl::rest_cabinet() noexcept SONORA_RT {
+    if (cab_active_ && !head_active_ && switch_.plain()) reset_cabinet();
+}
+
+void AmpImpl::idle_cabinet() noexcept SONORA_RT {
+    if (box_ && !head_active_) box_->take_pending();
 }
 
 Amp::LoadResult AmpImpl::load_ir(const float* ir, std::size_t frames, double ir_rate) {

@@ -2,7 +2,7 @@
 //
 // The real ChainRenderer (ADR-0309 §4): the operator's DI through the
 // proposal's steps on the track, in order, with the native processors of the
-// plugin suite (eq, multiband, gate, transient, compressor, saturator, amp, cab), the same code the host runs, driven
+// plugin suite (eq, multiband, gate, transient, compressor, saturator, amp), the same code the host runs, driven
 // the way a host does it on this thread, in blocks of 256. Offline only: it
 // allocates, and it is never called from a `process`.
 //
@@ -16,10 +16,11 @@
 //   a loaded file changes; otherwise the parameters are set (they jump, no
 //   smoothing) and the state is reset, which is what a fresh instance gives
 //   (test_tonematch_renderer.cpp holds the two to be bit-identical).
-// - An amp's capture and a cab's IR are files: `capture_id` / `ir_id` are
-//   turned into paths by the resolvers. With none given, an id is an error;
-//   an empty id is "no capture" (the amp passes the input) and "no IR" (unit
-//   impulse).
+// - An amp's capture and a cabinet step's IR are files: `capture_id` /
+//   `ir_id` are turned into paths by the resolvers. With none given, an id is
+//   an error; an empty id is "no capture" (the amp passes the input) and "no
+//   IR" (AS Amp with its head off plays its built-in response). "cab" steps
+//   of older proposals still render.
 #pragma once
 
 #include <functional>
@@ -47,7 +48,7 @@ using PathResolver = std::function<std::string(const std::string& id)>;
 
 struct RenderResolvers {
     PathResolver capture_path;  // amp: id of a .nam capture -> file
-    PathResolver ir_path;       // cab: id of an impulse response -> WAV file
+    PathResolver ir_path;       // cabinet step: id of an impulse response -> WAV file
     // A processor the built-in list does not have (the reference FX pass adds
     // reverb and chorus without changing what tonematch may render). Null for
     // an unknown id; consulted only after the built-ins.
