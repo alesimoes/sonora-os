@@ -682,7 +682,13 @@ Item {
                         id: cabLibraryHost
                         objectName: "insertCabLibraryHost"
                         readonly property var pickerCtl: typeof toneCabPicker !== "undefined" ? toneCabPicker : null
-                        active: pickerCtl !== null && pickerCtl.view.visible === true
+                        // Only while the file is what plays: "cab_box" at own, on a
+                        // head or with HEAD off.
+                        readonly property var now: panelRoot.inserts !== null ? panelRoot.inserts.panelValues : ({})
+                        readonly property bool fileHeard: now.cab_box !== undefined && now.cab_box.step === 1
+                            && ((now.voice !== undefined && now.voice.step >= 5)
+                                || (now.head_on !== undefined && now.head_on.step === 0))
+                        active: pickerCtl !== null && pickerCtl.view.visible === true && fileHeard
                         visible: active
                         sourceComponent: InsertLibraryPicker {
                             width: params.width

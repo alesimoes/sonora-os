@@ -93,8 +93,10 @@ Item {
             fontSizeMode: Text.HorizontalFit; minimumPixelSize: 8
             elide: Text.ElideRight
             text: shelf.plays === null ? ""
-                  : shelf.plays.on ? shelf.plays.speaker.name + ", " + shelf.plays.micName
-                  : shelf.headOff ? "not played" : "load only: " + shelf.plays.speaker.name
+                  : shelf.plays.on ? (shelf.plays.own ? "the file below the panel"
+                                      : shelf.plays.speaker !== null ? shelf.plays.speaker.name + ", " + shelf.plays.micName
+                                      : shelf.plays.micName)
+                  : shelf.headOff ? "not played" : "load only: " + shelf.plays.load.name
             color: shelf.ink
             font { family: Theme.fontFamily; pixelSize: 10 }
         }

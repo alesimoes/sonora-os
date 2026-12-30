@@ -192,6 +192,10 @@ public:
     void setConsoleModern(bool on);
     // A section chip of a strip's compact view: one step of the two, as one edit.
     Q_INVOKABLE void toggleStripSection(int strip, int slot, const QString& key);
+    // Another insert of the panel's strip that plays a cabinet: {slot, name},
+    // empty for none. `head_off`: the panel's amp is its cabinet alone, so an
+    // AS Cab before it doubles it as one after does.
+    Q_INVOKABLE QVariantMap otherCabinet(bool head_off) const;
     bool hasCatalog() const { return ctl_.has_catalog(); }
     QStringList categories() const;
     bool showAllFormats() const { return show_all_formats_; }

@@ -63,6 +63,14 @@ api::PluginInfo amp_plugin() {
     params.push_back(knob("cab_distance", "Mic distance", 0.0f, 30.0f, 2.5f, "cm", ""));
     params.push_back(facecat::toggle("head_on", "Head", 1.0f, ""));
     params.push_back(facecat::toggle("cab_mic_on", "Mic on", 1.0f, ""));
+    params.push_back(choice("cab_box", "Cabinet box",
+                            {"shape", "own", "1x12 open", "2x12 open", "4x10 open", "4x12 vintage", "4x12 modern",
+                             "8x10 bass"},
+                            ""));
+    params.push_back(knob("cab_low_cut", "Cabinet low cut", 0.0f, 1.0f, 0.0f, "", ""));
+    params.push_back(knob("cab_high_cut", "Cabinet high cut", 0.0f, 1.0f, 1.0f, "", ""));
+    params.push_back(facecat::toggle("cab_trim", "Cabinet trim", 1.0f, ""));
+    params.push_back(facecat::toggle("cab_normalise", "Cabinet normalise", 1.0f, ""));
     return facecat::entry("amp", "AS Amp", std::move(params), false);
 }
 
@@ -130,6 +138,51 @@ int matched(ClarityRig& r, QQuickItem* rig) {
     return 0;
 }
 
+// With SONORA_HEAD_SHOTS=<dir>, a frame of the cabinet as it stands.
+void shot(ClarityRig& r, QQuickItem* rig, const char* name) {
+    const QString dir = qEnvironmentVariable("SONORA_HEAD_SHOTS");
+    if (dir.isEmpty()) return;
+    QQuickItem* more = named(rig, k("faceCabAdvanced"));
+    reveal(r, more->isVisible() ? more : rig);
+    r.view.grabWindow().save(QStringLiteral("%1/rig-%2.png").arg(dir, k(name)));
+}
+
+// The CABINET list's older cabinets and the own file: no control that moves
+// nothing, and the words stay apart.
+int boxes(ClarityRig& r, QQuickItem* rig) {
+    QQuickItem* mic_on = named(rig, k("faceCabRigMic"));
+    QQuickItem* distance = named(rig, k("faceCabBar_cab_distance"));
+    set(r, "cab_box", 7);  // 8x10 bass
+    CHECK(plays(rig).value(k("cabinet")).toMap().value(k("name")).toString() == k(cabinets::kCabinets[5].name));
+    CHECK(named(rig, k("faceCabRigName"))->isVisible() && named(rig, k("faceCabMic"))->isVisible());
+    CHECK(!mic_on->isVisible() && !distance->isVisible());
+    CHECK(named(rig, k("faceCabRigChoice_cab_mic"))->isVisible());
+    CHECK(overlapping_words(r.root, rig, "AS Amp, older cabinet") == 0);
+    shot(r, rig, "older");
+    set(r, "cab_box", 1);  // own
+    CHECK(named(rig, k("faceCabRigOwn"))->isVisible() && !named(rig, k("faceCabMic"))->isVisible());
+    CHECK(!named(rig, k("faceCabRigChoice_cab_mic"))->isVisible() && !distance->isVisible());
+    CHECK(named(rig, k("faceCabAdvanced_cab_trim"))->isVisible());
+    CHECK(named(rig, k("faceCabAdvanced_cab_normalise"))->isVisible());
+    CHECK(overlapping_words(r.root, rig, "AS Amp, own response") == 0);
+    shot(r, rig, "own-advanced");
+    // The one list moves both parameters.
+    QMetaObject::invokeMethod(rig, "pickCabinet", Q_ARG(QVariant, 2));
+    r.settle();
+    r.polish();
+    CHECK(step(r, "cab_box") == 0 && step(r, "cab_shape") == 2);
+    QMetaObject::invokeMethod(rig, "pickCabinet", Q_ARG(QVariant, 6));
+    r.settle();
+    r.polish();
+    CHECK(step(r, "cab_box") == 2);
+    set(r, "cab_box", 0);
+    set(r, "cab_shape", 0);
+    click(r, named(rig, k("faceCabRigAdvanced")));
+    CHECK(!named(rig, k("faceCabAdvanced"))->isVisible());
+    shot(r, rig, "shape");
+    return 0;
+}
+
 int panel() {
     ClarityRig r(2, {amp_plugin(), cab_plugin()});
     CHECK(r.open("mix", 1280, 720));
@@ -145,7 +198,17 @@ int panel() {
     QQuickItem* two = named(rig, k("faceCabRigTwo"));
     CHECK(two != nullptr && two->isVisible());
 
+    // The speaker, the cuts, trim and normalise wait under ADVANCED.
+    CHECK(!named(rig, k("faceCabAdvanced"))->isVisible());
+    click(r, named(rig, k("faceCabRigAdvanced")));
+    CHECK(named(rig, k("faceCabAdvanced"))->isVisible());
+    CHECK(named(rig, k("faceCabBar_cab_low_cut"))->isVisible());
+    CHECK(!named(rig, k("faceCabAdvanced_cab_trim"))->isVisible());
+    CHECK(overlapping_words(r.root, rig, "AS Amp, advanced") == 0);
+
     if (matched(r, rig) != 0) return 1;
+    shot(r, rig, "shape-advanced");
+    if (boxes(r, rig) != 0) return 1;
 
     // The microphone dragged on the front and in the side view.
     QQuickItem* front = named(rig, k("faceCabFront"));
@@ -179,7 +242,7 @@ int panel() {
     click(r, named(rig, k("faceCabRigOn")));
     CHECK(step(r, "cab") == 0);
     CHECK(!named(rig, k("faceCabMic"))->isVisible() && !named(rig, k("faceCabCurve"))->isVisible());
-    CHECK(named(rig, k("faceCabRigChoice_cab_speaker"))->isVisible());
+    CHECK(named(rig, k("faceCabRigChoice_cab_shape"))->isVisible());
     CHECK(named(rig, k("faceCabRigOff"))->isVisible() && !two->isVisible());
     CHECK(overlapping_words(r.root, rig, "AS Amp, cabinet off") == 0);
     return 0;
@@ -230,12 +293,34 @@ int head_off() {
     return 0;
 }
 
+// A second AS Amp with its head off is a cabinet; a capture with its head on is not.
+int two_amps() {
+    api::PluginInfo second = amp_plugin();
+    second.id += "-mono";
+    ClarityRig r(1, {amp_plugin(), second});
+    CHECK(r.open("mix", 1280, 900));
+    r.show_panel(0);
+    set(r, "voice", 5);
+    QQuickItem* two = named(r.root, k("faceCabRigTwo"));
+    CHECK(two != nullptr && !two->isVisible());
+    r.show_panel(1);
+    set(r, "head_on", 0);
+    two = named(r.root, k("faceCabRigTwo"));
+    CHECK(two != nullptr && two->isVisible());  // the head before it plays one
+    r.show_panel(0);
+    two = named(r.root, k("faceCabRigTwo"));
+    CHECK(two != nullptr && two->isVisible());
+    CHECK(overlapping_words(r.root, named(r.root, k("faceCabRig")), "AS Amp, two cabinets") == 0);
+    shot(r, named(r.root, k("faceCabRig")), "two-amps");
+    return 0;
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
     QGuiApplication app(argc, argv);
     sonora::ui::register_types();
-    if (panel() != 0 || head_off() != 0) return 1;
+    if (panel() != 0 || head_off() != 0 || two_amps() != 0) return 1;
     std::printf("faceplate rig: ok\n");
     return 0;
 }

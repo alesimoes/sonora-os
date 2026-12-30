@@ -13,6 +13,7 @@
 #include "insert_model_detail.h"
 #include "plugin_face_marks.h"
 #include "plugin_faceplate.h"
+#include "plugin_offer.h"
 
 namespace sonora::ui {
 
@@ -121,7 +122,35 @@ bool face_control_live(const FaceControl& c, const QVariantMap& values) {
     return std::find(c.among.begin(), c.among.end(), step(c.among_key)) != c.among.end();
 }
 
+// Whether an AS Amp's parameters have it play a cabinet: "cab" on, and either
+// "head_on" off or a head for a voice (amp.h).
+bool amp_plays_cabinet(const InsertController& ctl, model::Id insert, const api::PluginInfo& plugin) {
+    const auto step = [&](const char* key) {
+        for (const api::PluginParam& p : plugin.params)
+            if (p.key == key) return param_step(p, ctl.value(insert, p));
+        return -1;
+    };
+    constexpr int kFirstHead = 5;  // amp::Voice::Razor
+    return step("cab") == 1 && (step("head_on") == 0 || step("voice") >= kFirstHead);
+}
+
 }  // namespace
+
+QVariantMap InsertModel::otherCabinet(bool head_off) const {
+    if (!panelOpen()) return {};
+    for (int s = 0; s < static_cast<int>(model::kInsertSlots); ++s) {
+        const SlotView v = ctl_.slot(panel_track_, s);
+        if (s == panel_slot_ || !v.present || !v.active || v.bypass || v.faulted) continue;
+        const api::PluginInfo* plugin = ctl_.plugin_of(v.insert);
+        if (plugin == nullptr) continue;
+        const bool cab = is_native_plugin(*plugin, "cab", "AS Cab") && (head_off || s > panel_slot_);
+        const bool amp = is_native_plugin(*plugin, "amp", "AS Amp") && amp_plays_cabinet(ctl_, v.insert, *plugin);
+        if (cab || amp)
+            return {{QStringLiteral("slot"), s},
+                    {QStringLiteral("name"), cab ? QStringLiteral("AS Cab") : QStringLiteral("AS Amp")}};
+    }
+    return {};
+}
 
 QVariantList live_sections(const api::PluginInfo& plugin, const QVariantList& sections, const QVariantMap& values) {
     const Faceplate* face = faceplate_for(plugin);

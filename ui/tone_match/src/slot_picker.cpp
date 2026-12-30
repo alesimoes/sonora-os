@@ -69,8 +69,7 @@ PickerView build_picker(const SharedShelf& shelf, const std::string& plugin_id,
     const bool nam = kind == ampcab::LibraryKind::Nam;
     v.visible = true;
     v.slot_id = slot_id;
-    // The amp's own response is heard only with its Response control at own.
-    v.title = nam ? "AMP CAPTURE" : response ? "CABINET RESPONSE (RESPONSE: OWN)" : "CABINET RESPONSE";
+    v.title = nam ? "AMP CAPTURE" : response ? "CABINET RESPONSE FILE" : "CABINET RESPONSE";
     const std::string held = sha_of_slot_path(slot->path);
     // An empty slot is not silence: the amp plays its built-in capture and the
     // cabinet its built-in response (plugins/native amp.h, cab.h).

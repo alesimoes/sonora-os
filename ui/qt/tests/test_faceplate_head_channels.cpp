@@ -78,6 +78,8 @@ api::PluginInfo amp_plugin() {
     params.push_back(toggle("head_on", "Head", 1.0f, ""));
     params.push_back(toggle("cab_mic_on", "Mic on", 1.0f, ""));
     params.push_back(knob("normalise", "normalise", 0.0f, 10.0f, 5.0f, "", ""));
+    for (const char* key : {"cab_box", "cab_low_cut", "cab_high_cut", "cab_trim", "cab_normalise"})
+        params.push_back(toggle(key, key, 0.0f, ""));
     return facecat::entry("amp", "AS Amp", std::move(params), false);
 }
 
