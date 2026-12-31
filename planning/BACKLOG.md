@@ -3639,3 +3639,4 @@ Still open, by item (each names what is left; nothing below is ticked):
 - [ ] Drum Trigger: the snare sample is still not chosen (the owner liked the kick).
 - [ ] Guitar tone: heads must reach the target of Flying Whales 2:37 to 2:48 and offer a clean option.
 - [ ] engine_fake_record fails on a loaded machine (49024 to 49152 frames where it allows 48999); passes 5 of 5 idle. Make it wait on state, not time.
+- [ ] Release packages: the Debian trixie package job hits its 60 minute limit at 96% (v0.0.2); make the build faster or decide the limit.

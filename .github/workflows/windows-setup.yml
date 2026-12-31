@@ -38,7 +38,7 @@ jobs:
       - name: Install Inno Setup 6.4.3 (pinned)
         shell: powershell
         run: |
-          choco install innosetup --version=6.4.3 --no-progress -y
+          choco install innosetup --version=6.4.3 --no-progress -y --allow-downgrade
           if ($LASTEXITCODE -ne 0) {
             Write-Host "::error::choco could not install Inno Setup 6.4.3 (exit $LASTEXITCODE); the setup cannot be built without ISCC.exe"
             exit 1
