@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // AS Loudness' Reference view (ADR-0419): the references on the left; the two
-// curves and their difference on the right. It draws what BalanceModel says
+// curves, their difference and who occupies each frequency on the right. It draws what BalanceModel says
 // and computes nothing. Being on screen is the engine's analysis being on.
 import QtQuick
 import Sonora
@@ -97,16 +97,24 @@ Item {
                 id: curves
                 objectName: "balanceCurves"
                 anchors { left: parent.left; right: parent.right; top: parent.top }
-                height: Math.round(plots.height * 0.35)
+                height: Math.round(plots.height * (stack.visible ? 0.27 : 0.35))
                 mix: view.refs.mixDb
                 reference: view.refs.referenceDb
             }
             DifferencePlot {
                 objectName: "balanceDifference"
-                anchors { left: parent.left; right: parent.right; top: curves.bottom; bottom: parent.bottom
-                          topMargin: Theme.space1 }
+                anchors { left: parent.left; right: parent.right; top: curves.bottom; bottom: stack.top
+                          topMargin: Theme.space1; bottomMargin: stack.visible ? Theme.space1 : 0 }
                 difference: view.refs.differenceDb
                 regions: view.refs.regions
+            }
+            ShareStackPlot {
+                id: stack
+                objectName: "balanceShares"
+                anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+                visible: view.refs.shares.length > 0
+                height: visible ? Math.round(plots.height * 0.34) : 0
+                shares: view.refs.shares
             }
         }
     }

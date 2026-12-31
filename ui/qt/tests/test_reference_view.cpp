@@ -102,6 +102,17 @@ void the_view_over_the_model() {
     CHECK(state != nullptr && state->property("text").toString() == "Nothing played yet: press play.");
     CHECK(find(window.get(), "balanceRegionLabel") == nullptr);
 
+    CHECK(find(window.get(), "balanceShareKey") == nullptr);
+    QVariantMap slice;
+    slice["name"] = "Guitars";
+    slice["colour"] = 2;
+    QVariantList share;
+    for (int i = 0; i < 109; ++i) share << 1.0;
+    slice["share"] = share;
+    refs->setProperty("shares", QVariantList{slice});
+    QObject* key = find(window.get(), "balanceShareKey");
+    CHECK(key != nullptr && key->property("name").toString() == "Guitars");
+
     QVariantMap region;
     region["peak"] = 50;
     region["peakDb"] = 3.4;

@@ -7,6 +7,7 @@
 #include <system_error>
 
 #include "control_adapter.h"
+#include "edit_controller.h"
 #include "loudness/balance_model.h"
 #include "loudness/loudness_monitor_model.h"
 #include "session_model.h"
@@ -27,6 +28,26 @@ QString folder_of(const SessionModel& session) {
     return file.isEmpty() ? QString() : QFileInfo(file).absolutePath();
 }
 
+// A source's name and the colour its strip wears (AuxStrip.qml's rule for a
+// bus that has none).
+BalanceSourceInfo source_info(SessionModel& session, api::BalanceSourceKind kind, uint64_t id) {
+    const model::Snapshot& doc = session.controller().snapshot();
+    if (!doc.edit) return {"?", -1};
+    if (kind == api::BalanceSourceKind::Track) {
+        for (const auto& t : doc.edit->tracks) {
+            if (t && t->id == id) return {t->name, t->colour};
+        }
+        return {"Track", -1};
+    }
+    for (std::size_t i = 0; i < doc.edit->buses.size(); ++i) {
+        const model::Bus& b = doc.edit->buses[i];
+        if (b.id != id) continue;
+        return {b.name, b.colour != model::kNoBusColour ? b.colour
+                                                        : static_cast<int>((i * 3 + 1) % model::kColours)};
+    }
+    return {"Bus", -1};
+}
+
 }  // namespace
 
 struct ReferenceView::Parts {
@@ -36,7 +57,8 @@ struct ReferenceView::Parts {
           model({[&engine](bool on) { return engine.send_balance_analysis(on); },
                  [&engine] { return engine.send_balance_reset(); },
                  [&shell] { return shell.engineAlive(); },
-                 [&engine] { return static_cast<double>(engine.info().sample_rate); }},
+                 [&engine] { return static_cast<double>(engine.info().sample_rate); },
+                 [&session](api::BalanceSourceKind kind, uint64_t id) { return source_info(session, kind, id); }},
                 library, folder) {
         engine.setBalanceSink([this](const api::BalanceSpectra& s) { model.onSpectra(s); });
         engine.setBalanceReplySink(

@@ -6,6 +6,7 @@
 #include <cstdio>
 
 #include "loudness/balance_curves.h"
+#include "loudness/balance_shares.h"
 
 namespace {
 
@@ -62,11 +63,37 @@ void the_difference_ignores_level() {
     CHECK(!compare_balance(mix, {}).has_reference);
 }
 
+void the_bus_that_is_there() {
+    BalanceSpan span;
+    span.frames = 10;
+    for (int s = 0; s < 7; ++s) {
+        BalanceSpan::Source source;
+        source.strip_id = static_cast<uint64_t>(s);
+        source.power.fill(s == 3 ? 10.0 : 1.0);
+        span.sources.push_back(source);
+    }
+    const BalanceSourceNamer namer = [](api::BalanceSourceKind, uint64_t id) {
+        return BalanceSourceInfo{"Bus " + std::to_string(id), static_cast<int>(id)};
+    };
+    const std::vector<ShareSlice> stack = stack_shares(span, namer);
+    CHECK(stack.size() == 6 && stack[0].name == "Bus 3" && stack.back().name == "Other");
+    CHECK(std::fabs(stack[0].share[0] - 10.0 / 16.0) < 1e-9 && std::fabs(stack.back().share[0] - 2.0 / 16.0) < 1e-9);
+    spectral_match::Region region;
+    region.first = 40;
+    region.last = 44;
+    region.peak = 42;
+    region.peak_db = 3.0;
+    const RegionOwner owner = name_region(region, span, namer);
+    CHECK(owner.text == "Bus 3 63%" && owner.colour == 3);
+    CHECK(name_region(region, BalanceSpan{}, namer).text.empty());
+}
+
 }  // namespace
 
 int main() {
     the_last_ten_seconds();
     the_difference_ignores_level();
+    the_bus_that_is_there();
     if (failures != 0) return 1;
     std::puts("balance curves: ok");
     return 0;

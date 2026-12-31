@@ -14,6 +14,7 @@
 #include <string>
 
 #include "loudness/balance_curves.h"
+#include "loudness/balance_shares.h"
 #include "loudness/reference_library.h"
 #include "loudness/reference_session.h"
 
@@ -34,6 +35,9 @@ class BalanceModel : public QObject {
     Q_PROPERTY(QVariantList differenceDb READ differenceDb NOTIFY changed)
     // [{first, last, peak, peakHz, peakDb, label, owner, colour}]
     Q_PROPERTY(QVariantList regions READ regions NOTIFY changed)
+    // [{name, colour, share}], the chart's stack; empty while no source is
+    // measured.
+    Q_PROPERTY(QVariantList shares READ shares NOTIFY changed)
     Q_PROPERTY(QString matchedText READ matchedText NOTIFY changed)
     // The state, in words; empty while all of it is being drawn.
     Q_PROPERTY(QString stateText READ stateText NOTIFY changed)
@@ -45,6 +49,7 @@ public:
         std::function<uint64_t()> send_reset;
         std::function<bool()> engine_alive;
         std::function<double()> sample_rate;
+        BalanceSourceNamer source_info;   // may be empty: nothing is named
     };
 
     // `library` and `session` outlive it.
@@ -64,6 +69,7 @@ public:
     QVariantList referenceDb() const;
     QVariantList differenceDb() const;
     QVariantList regions() const { return regions_; }
+    QVariantList shares() const { return shares_; }
     QString matchedText() const;
     QString stateText() const;
     QString notice() const;
@@ -107,6 +113,7 @@ private:
     BalanceSpan span_;
     BalanceComparison comparison_;
     QVariantList regions_;
+    QVariantList shares_;
     QString own_notice_;
     QTimer poll_;
     bool active_ = false;

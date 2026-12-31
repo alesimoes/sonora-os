@@ -130,5 +130,6 @@ from their peak and step aside rather than overlap. A curve with no data is
 not drawn; nothing is drawn as zero. Add reference is the primary action
 (filled `brand` once `SButton` has `primary`).
 
-With sources measured, the stacked shares sit under the difference: the five
+With sources measured, the stacked shares sit under the difference, on the
+same axis, with a legend: the five
 largest in their track or bus colour, the rest "Other" in grey.

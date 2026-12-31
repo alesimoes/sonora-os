@@ -24,7 +24,8 @@ sonora_ui_library(sonora_ui_reference SOURCES
   src/loudness/reference_library.h src/loudness/reference_library.cpp
   src/loudness/reference_store.h src/loudness/reference_store.cpp
   src/loudness/reference_session.h src/loudness/reference_session.cpp
-  src/loudness/balance_curves.h src/loudness/balance_curves.cpp)
+  src/loudness/balance_curves.h src/loudness/balance_curves.cpp
+  src/loudness/balance_shares.h src/loudness/balance_shares.cpp)
 find_package(Threads REQUIRED)
 target_link_libraries(sonora_ui_reference PUBLIC sonora_api sonora_spectral_match
   PRIVATE sonora_audiofile sonora_json Threads::Threads)

@@ -154,10 +154,19 @@ void BalanceModel::refresh() {
             m[QStringLiteral("peakHz")] = spectral_match::curve_hz(r.peak);
             m[QStringLiteral("peakDb")] = r.peak_db;
             m[QStringLiteral("label")] = hz_text(spectral_match::curve_hz(r.peak)) + QLatin1Char(' ') + db_text(r.peak_db);
-            m[QStringLiteral("owner")] = QString();
-            m[QStringLiteral("colour")] = -1;
+            const RegionOwner owner = name_region(r, span_, hooks_.source_info);
+            m[QStringLiteral("owner")] = QString::fromStdString(owner.text);
+            m[QStringLiteral("colour")] = owner.colour;
             regions_ << m;
         }
+    }
+    shares_.clear();
+    for (const ShareSlice& slice : stack_shares(span_, hooks_.source_info)) {
+        QVariantMap m;
+        m[QStringLiteral("name")] = QString::fromStdString(slice.name);
+        m[QStringLiteral("colour")] = slice.colour;
+        m[QStringLiteral("share")] = list_of(slice.share);
+        shares_ << m;
     }
     emit changed();
 }
