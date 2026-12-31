@@ -3630,7 +3630,7 @@ Still open, by item (each names what is left; nothing below is ticked):
 
 - [ ] AS Amp: redo the Capture, Glass, Tweed, Crown and Molten voices to the level of the new Bulwark (owner, 2026-12-29).
 - [ ] Bounce window: the owner sees Real time selected; the code defaults to Offline. Reproduce with a screenshot and fix.
-- [ ] Bounce: the app's bounce of uofend had 8 dB more at 43 Hz than a headless render of the same saved session. Find why.
+- [ ] Bounce: the app's bounce had 8 dB more at 43 Hz than a headless render of the same saved session. Probably the measuring script reading an earlier render; confirm with a fresh render before looking for an app defect.
 - [ ] AS Loudness Reference view: references of an unsaved new session live only in memory; Save Copy In does not copy them; analysis goes on if recording starts.
 - [ ] AS Loudness Reference view: RT audit, CPU measurement, and the owner's check against a hand-made chart.
 - [ ] AS EQ dynamics meters: contract review (meter limit 8 to 16, protocol 136) and RT audit; CPU with an open editor unmeasured.
@@ -3638,3 +3638,4 @@ Still open, by item (each names what is left; nothing below is ticked):
 - [ ] AS Channel: VST3 sessions saved before the 0.05 to 1.2 s release read their normalized release differently.
 - [ ] Drum Trigger: the snare sample is still not chosen (the owner liked the kick).
 - [ ] Guitar tone: heads must reach the target of Flying Whales 2:37 to 2:48 and offer a clean option.
+- [ ] engine_fake_record fails on a loaded machine (49024 to 49152 frames where it allows 48999); passes 5 of 5 idle. Make it wait on state, not time.
