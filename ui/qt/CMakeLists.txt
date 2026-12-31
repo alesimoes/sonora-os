@@ -449,7 +449,10 @@ list(APPEND SONORA_UI_QML_FILES
   qml/loudness/CorrelationNeedle.qml qml/loudness/DynamicsGraphView.qml qml/loudness/GoniometerView.qml
   qml/loudness/LedBarMeter.qml qml/loudness/LedFigure.qml qml/loudness/LoudnessHistogramView.qml
   qml/loudness/LoudnessMonitorWindow.qml qml/loudness/MonitorBinding.qml
-  qml/loudness/MonitorSourceSelector.qml qml/loudness/PlateLabel.qml)
+  qml/loudness/MonitorSourceSelector.qml qml/loudness/PlateLabel.qml
+  qml/loudness/BalanceScale.qml qml/loudness/CurvePlot.qml qml/loudness/DifferencePlot.qml
+  qml/loudness/ReferenceList.qml qml/loudness/ReferenceView.qml
+  qml/loudness/ShareStackPlot.qml)
 # The strip filters' row (ADR-0371).
 list(APPEND SONORA_UI_QML_FILES qml/StripFilters.qml qml/StripFilterKnob.qml qml/StripInputStage.qml
   qml/HeaderConsole.qml qml/TimelineGuides.qml qml/PeakReadout.qml qml/AuxPan.qml qml/MasterMonitorRow.qml)

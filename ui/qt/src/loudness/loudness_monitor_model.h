@@ -40,6 +40,9 @@ namespace sonora::ui {
 class LoudnessMonitorModel : public QObject {
     Q_OBJECT
     Q_PROPERTY(sonora::ui::MonitorSourceModel* source READ source CONSTANT)
+    // The Reference view (ADR-0419, balance_model.h), set before the window
+    // exists; null where it is not wired.
+    Q_PROPERTY(QObject* reference READ reference CONSTANT)
     // The window is open: the engine's tap is on.
     Q_PROPERTY(bool open READ open WRITE setOpen NOTIFY openChanged)
     Q_PROPERTY(bool alive READ alive NOTIFY figuresChanged)
@@ -159,6 +162,8 @@ public:
     void sessionOpened();
 
     MonitorSourceModel* source() { return &source_; }
+    QObject* reference() const { return reference_; }
+    void setReference(QObject* model) { reference_ = model; }
     bool open() const { return open_; }
     void setOpen(bool on);
     bool alive() const { return alive_; }
@@ -284,6 +289,7 @@ private:
     void holdOwn(const QString& why);
 
     Hooks hooks_;
+    QObject* reference_ = nullptr;
     MonitorSourceModel source_;
     ScopeReader scope_;
     LoudnessAlarms alarms_;

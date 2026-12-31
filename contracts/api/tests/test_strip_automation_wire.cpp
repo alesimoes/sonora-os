@@ -28,7 +28,7 @@ namespace {
 
 using sonora::model::AutomationMode;
 
-void version() { CHECK(kProtocolVersion == 134); }
+void version() { CHECK(kProtocolVersion == 135); }
 
 void codec_carries_the_mode() {
     sonora::model::BusMix m;

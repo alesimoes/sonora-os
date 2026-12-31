@@ -188,6 +188,7 @@ bool SessionModel::writeSessionAs(const SaveAsTarget& target, std::string& why, 
                 sync();
             } else {
                 saved = finishSave(true, message, std::move(*pending), why);
+                if (saved) emit savedAs();
             }
             if (now->inside) {
                 now->answered = true;

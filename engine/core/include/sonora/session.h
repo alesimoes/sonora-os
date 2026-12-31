@@ -24,6 +24,7 @@
 #include "sonora/loop_preview_voice.h"
 #include "sonora/master_tap.h"
 #include "sonora/direct_monitor.h"
+#include "sonora/balance_tap.h"
 #include "sonora/monitor_section.h"
 #include "sonora/monitor_tap.h"
 #include "sonora/track_tap.h"
@@ -598,6 +599,8 @@ public:
     dsp::TrackMeter& master_meter() { return master_meter_; }
     // The loudness monitor's one switchable tap (ADR-0354), off by default.
     MonitorTap& monitor_tap() { return monitor_tap_; }
+    // The Reference view's many-strip tap (ADR-0419), off by default.
+    BalanceTap& balance_tap() { return balance_tap_; }
     // Mute and mono on the monitor outputs, and low latency monitoring
     // (ADR-0394): what the operator hears, never what is bounced.
     MonitorSection& monitor_section() { return monitor_section_; }
@@ -886,6 +889,12 @@ private:
     // Node `ni` of pass.plan, into its scratch buffer. A worker passes its
     // own copy of the pass, never pass_, which the next mix() rewrites.
     void mix_node(const MixPass& pass, uint32_t ni) noexcept SONORA_RT;
+    // A strip's post-fader output, to both taps.
+    void feed_taps(TapSource kind, uint32_t index, const float* const* lr,
+                   const MixPass& pass) noexcept SONORA_RT {
+        monitor_tap_.feed(kind, index, lr, pass.n);
+        balance_tap_.feed(kind, index, lr, pass.n, pass.stamp);
+    }
     // --- the processing graph (graph_session.cpp, ADR-0063) ---
     // Constructor: the scheduler, its index list and the drop buffers.
     void start_graph();
@@ -1550,6 +1559,7 @@ private:
     std::unique_ptr<dsp::TrackMeter[]> aux_meters_;     // one per engine bus
     dsp::TrackMeter master_meter_;
     MonitorTap monitor_tap_;
+    BalanceTap balance_tap_;
     std::atomic<uint32_t> meter_reset_gen_{0};
     uint32_t meter_reset_seen_ = 0;     // audio thread only
     std::size_t meter_reset_next_ = ~std::size_t{0};  // audio thread; past the last meter: idle

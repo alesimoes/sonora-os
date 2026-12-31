@@ -109,6 +109,7 @@ namespace sonora {
 
 class ActiveFolder;
 class AudioDeviceSwitch;
+class BalanceService;
 class FactoryPresetReader;
 class LtcSyncControl;
 class MixAnalysisRunner;
@@ -628,6 +629,10 @@ private:
     std::unique_ptr<PlaybackController> playback_;
     // The loudness monitor tap's selection (ADR-0354): control thread only.
     std::unique_ptr<MonitorTapFollower> monitor_follower_;
+    // The Reference view's live spectra (ADR-0419,
+    // engine_control_server_balance.cpp): control thread only.
+    std::unique_ptr<BalanceService> balance_;
+    void follow_balance();
     // The plugin scan worker (ADR-0012, amendment of 2026-10-19, item 3):
     // for the life of the server, which is the engine process's, so a
     // reopen at another period does not rescan. Null when no host is

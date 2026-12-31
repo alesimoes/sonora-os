@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "control_adapter.h"
+#include "sonora/api/balance_analysis.h"
 #include "sonora/api/loudness_monitor.h"
 #include "sonora/api/scope_ring.h"
 
@@ -49,6 +50,20 @@ uint64_t ControlAdapter::send_monitor_source(MonitorKind kind, uint64_t strip_id
 uint64_t ControlAdapter::send_monitor_reset() {
     const uint64_t seq = engine_.send(api::monitor_reset_request(api::ResetLoudnessMonitor{}));
     await(seq, api::kCommandLoudnessMonitorReset, false);
+    return seq;
+}
+
+uint64_t ControlAdapter::send_balance_analysis(bool enabled) {
+    api::SetBalanceAnalysis set;
+    set.enabled = enabled;
+    const uint64_t seq = engine_.send(api::balance_analysis_request(set));
+    await(seq, api::kCommandBalanceAnalysisSet, false);
+    return seq;
+}
+
+uint64_t ControlAdapter::send_balance_reset() {
+    const uint64_t seq = engine_.send(api::balance_reset_request(api::ResetBalanceAnalysis{}));
+    await(seq, api::kCommandBalanceAnalysisReset, false);
     return seq;
 }
 

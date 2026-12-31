@@ -481,6 +481,7 @@ const std::vector<std::string>& FakeEngine::engine_commands() {
         "transport.cycle_selection", "transport.punch_selection", "transport.clear_punch",
         "transport.set_pre_roll", "transport.set_post_roll", "transport.record_ready", "meters.reset",
         "loudness.monitor.source", "loudness.monitor.reset",
+        "balance.analysis.set", "balance.analysis.reset",
         "monitor.toggle_mute", "monitor.toggle_mono",
         "monitor.toggle_low_latency",
         "transport.toggle_input_only", "transport.toggle_pre_post_roll",
@@ -2087,6 +2088,9 @@ bool FakeEngine::command(const CommandRequest& r, std::string& why) {
     if (id == kLtcSyncCommand) return ltc_command(r, why);
     if (id == kCommandLoudnessMonitorSource || id == kCommandLoudnessMonitorReset) {
         return loudness_command(r, why);
+    }
+    if (id == kCommandBalanceAnalysisSet || id == kCommandBalanceAnalysisReset) {
+        return balance_command(r, why);
     }
     // The words of engine/control's handlers. The fake renders nothing: it
     // says Running, then Done on the next poll, so an interface can be

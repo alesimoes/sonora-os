@@ -4,6 +4,7 @@
 #include "sonora/engine_control_server.h"
 #include "sonora/unused_media_service.h"
 #include "sonora/monitor_tap_follower.h"
+#include "sonora/balance_commands.h"
 #include "engine_control_server_internal.h"
 #include "sonora/missing_source.h"
 #include "sonora/mix_assist_service.h"
@@ -163,6 +164,8 @@ void EngineControlServer::stop() {
     wake_.notify();
     room_.notify_all();
     if (thread_.joinable()) thread_.join();
+    // As the clients that asked for it go: a server started again begins off.
+    if (balance_) balance_->disable();
     session_.reader().on_progress({});
     {
         std::lock_guard<std::mutex> lock(jobs_mutex_);
@@ -333,6 +336,7 @@ void EngineControlServer::tick() {
     }
     follow_file_sets();
     follow_flushes();
+    follow_balance();
     // Every plug-in of the session just opened has loaded or failed, or the
     // bound has passed: the play that waited goes now.
     if (!held_plays_.empty() && !plugins_loading()) release_plays(false);

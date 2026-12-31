@@ -17,6 +17,8 @@
       "type": "string",
       "enum": [
         "automation.toggle_follows_edit",
+        "balance.analysis.reset",
+        "balance.analysis.set",
         "clip.warp",
         "comp.toggle_lanes",
         "comp.toggle_quick_swipe",

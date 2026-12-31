@@ -105,6 +105,7 @@ const char* request_of(wire::Type t) {
         case wire::Type::PluginTelemetry: return nullptr;
         case wire::Type::EngineSettingsSet: return "wire::EngineSettingsSet";
         case wire::Type::EngineSettingsReport: return nullptr;
+        case wire::Type::BalanceSpectra: return nullptr;
     }
     return nullptr;
 }

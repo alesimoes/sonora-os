@@ -765,6 +765,12 @@ bool decode_into(std::string_view bytes, Inbox& inbox, std::string& error) {
             inbox.settings.push_back(std::move(m));
             return true;
         }
+        case Type::BalanceSpectra: {
+            BalanceSpectra m;
+            if (!decode(bytes, m, error)) return false;
+            inbox.balance.push_back(std::move(m));
+            return true;
+        }
         case Type::Hello:
         case Type::CommandRequest:
         case Type::ParameterChange:

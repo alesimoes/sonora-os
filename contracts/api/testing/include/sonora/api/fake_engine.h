@@ -329,6 +329,12 @@ public:
     // (more than kTelemetryMaxHz, or a sequence the client has). Returns
     // whether it was sent. Refused for an insert that is not in the document.
     bool script_plugin_telemetry(uint64_t insert, PluginTelemetry frame);
+    // The Reference view's spectra (ADR-0419), sent as given but for the
+    // generation, which is the fake's own and moves at balance.analysis.reset.
+    // Returns whether it was sent: not while the analysis is off, and not
+    // what the codec refuses.
+    bool script_balance(BalanceSpectra spectra);
+    bool balance_on() const { return balance_on_; }
     // An insert's host goes down (`why` says how: a PluginFault event, the
     // faulted flag, a miss counted) or, with an empty `why`, comes back (the
     // fault cleared).
@@ -801,6 +807,10 @@ private:
     std::unique_ptr<FakeScopeWriter> scope_writer_;
     bool loudness_command(const CommandRequest& r, std::string& why);
     void publish_loudness_tap(uint64_t t0_ns, uint64_t t1_ns);
+    // balance.analysis.set and .reset (fake_engine_balance.cpp, ADR-0419).
+    bool balance_on_ = false;
+    uint32_t balance_generation_ = 1;
+    bool balance_command(const CommandRequest& r, std::string& why);
     // session.unused.* and session.trash.* (fake_engine_unused_media.cpp,
     // ADR-0358). A token holds while the model revision is the one scanned
     // and no take started since.

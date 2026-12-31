@@ -39,6 +39,7 @@ add_library(sonora_api STATIC
   src/agent_ui_relay.cpp
   src/about_wire.cpp
   src/loudness_monitor_wire.cpp
+  src/balance_analysis_wire.cpp
 )
 target_include_directories(sonora_api PUBLIC include)
 target_link_libraries(sonora_api PUBLIC sonora_base Threads::Threads)
@@ -281,6 +282,11 @@ add_test(NAME api_chain_width COMMAND test_api_chain_width)
 add_executable(test_api_loudness_monitor tests/test_loudness_monitor_wire.cpp)
 target_link_libraries(test_api_loudness_monitor PRIVATE sonora_api_fake sonora_model)
 add_test(NAME api_loudness_monitor COMMAND test_api_loudness_monitor)
+
+# The Reference view's commands and BalanceSpectra (ADR-0419, protocol 135).
+add_executable(test_api_balance_analysis tests/test_balance_analysis_wire.cpp)
+target_link_libraries(test_api_balance_analysis PRIVATE sonora_api_fake sonora_model)
+add_test(NAME api_balance_analysis COMMAND test_api_balance_analysis)
 
 # The banded panel layout hint on the wire, and the fake banded plug-in
 # (ADR-0308, protocol 107).

@@ -597,6 +597,16 @@
       "tool": "automation.write_selection"
     },
     {
+      "id": "balance.analysis.reset",
+      "source": "command",
+      "tool": "ui.command"
+    },
+    {
+      "id": "balance.analysis.set",
+      "source": "command",
+      "tool": "ui.command"
+    },
+    {
       "id": "binaural",
       "source": "guard",
       "excluded": "out_of_scope_owner",

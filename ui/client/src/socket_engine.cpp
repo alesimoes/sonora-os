@@ -263,6 +263,7 @@ void SocketEngine::poll(api::Inbox& inbox) {
     // the interface and would grow for as long as the engine sends them.
     append(inbox.telemetry, held_.telemetry);
     append(inbox.settings, held_.settings);
+    append(inbox.balance, held_.balance);
 }
 
 }  // namespace sonora::client
