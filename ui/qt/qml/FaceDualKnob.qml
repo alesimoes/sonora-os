@@ -68,7 +68,6 @@ Item {
         anchors.centerIn: parent
         plain: true
         diameter: dual.size - 12
-        tipScale: 1 / dual.face.drawScale
         wheelEnabled: dual.face.wheelEnabled
         position: dual.face.now(dual.ringParam).position
         defaultPosition: dual.face.spec(dual.ringParam).defaultPosition

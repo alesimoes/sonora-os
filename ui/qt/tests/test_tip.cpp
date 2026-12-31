@@ -49,6 +49,11 @@ Item {
         x: 20; y: 100; width: 40; height: 20
         Tip { objectName: "slow"; text: "After a rest"; delay: 40 }
     }
+    Item {
+        x: 180; y: 120; width: 40; height: 20
+        Tip { objectName: "floating"; text: "Above its siblings"; floating: true }
+    }
+    Rectangle { objectName: "later"; y: 80; width: 400; height: 40 }
     SButton {
         objectName: "button"
         x: 20; y: 150
@@ -112,6 +117,18 @@ int run() {
     slow->setProperty("shown", true);
     CHECK(!slow->isVisible());
     slow->setProperty("shown", false);
+
+    // A floating bubble leaves its control's subtree, so a later sibling
+    // cannot paint over it, and goes home when it hides.
+    QQuickItem* floating = named(root, QStringLiteral("floating"));
+    CHECK(floating != nullptr);
+    QQuickItem* home = floating->parentItem();
+    floating->setProperty("shown", true);
+    CHECK(floating->isVisible() && floating->parentItem() == view.contentItem());
+    const QRectF f = floating->mapRectToScene(QRectF(0, 0, floating->width(), floating->height()));
+    CHECK(std::fabs(f.center().x() - 200.0) < 1.0 && f.bottom() <= 120.0);
+    floating->setProperty("shown", false);
+    CHECK(floating->parentItem() == home && !floating->isVisible());
 
     // The button hands its tip and its delay on, and reports the pointer.
     QQuickItem* button = named(root, QStringLiteral("button"));

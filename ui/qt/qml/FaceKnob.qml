@@ -189,7 +189,6 @@ Item {
         anchors.centerIn: parent
         plain: true
         diameter: fk.size - 12
-        tipScale: 1 / fk.face.drawScale
         wheelEnabled: fk.face.wheelEnabled
         accent: "#f4f1e6"
         position: fk.shown

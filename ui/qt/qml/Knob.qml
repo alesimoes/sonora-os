@@ -39,8 +39,6 @@ Item {
     // A faceplate draws its own knob under this one and keeps only the hand:
     // the drag, the wheel, the keys, the focus ring and the tooltip.
     property bool plain: false
-    // A faceplate is drawn scaled; its tooltip is not.
-    property real tipScale: 1
     // A double-click asks for a value to be typed (a faceplate knob, which
     // has no readout to click) instead of returning to the default, which
     // Alt-click and Home still do.
@@ -214,9 +212,7 @@ Item {
 
     Tip {
         objectName: "knobTip"
-        y: -height - Theme.space1
-        scale: knob.tipScale
-        transformOrigin: Item.Bottom
+        floating: true
         text: knob.dragging ? knob.valueText : knob.hintText
         shown: knob.dragging || (area.containsMouse && !knob.wheelOpen)
     }
