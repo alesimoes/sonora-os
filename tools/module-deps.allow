@@ -164,6 +164,7 @@ ui/keymap -> common/json
 ui/keymap -> contracts/api
 ui/qt -> common/audiofile
 ui/qt -> common/base
+ui/qt -> common/json
 ui/qt -> common/launch
 ui/qt -> common/loops
 ui/qt -> common/model

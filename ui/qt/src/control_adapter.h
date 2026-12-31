@@ -118,6 +118,15 @@ public:
     using MonitorReplySink = std::function<void(const std::string& command, bool ok,
                                                 const std::string& message)>;
     void setMonitorReplySink(MonitorReplySink sink) { monitor_reply_sink_ = std::move(sink); }
+    // Each BalanceSpectra (ADR-0419), for the Reference view, from poll().
+    using BalanceSink = std::function<void(const api::BalanceSpectra& spectra)>;
+    void setBalanceSink(BalanceSink sink) { balance_sink_ = std::move(sink); }
+    // balance.analysis.set and .reset; the replies go to the sink below, so a
+    // refusal is held on the view and not flashed on the status line.
+    uint64_t send_balance_analysis(bool enabled);
+    uint64_t send_balance_reset();
+    using BalanceReplySink = std::function<void(bool ok, const std::string& message)>;
+    void setBalanceReplySink(BalanceReplySink sink) { balance_reply_sink_ = std::move(sink); }
     // Each Bounce event is offered here first: true keeps it from
     // take_events(), for Mix Balance's own pre-fader renders (ADR-0315), which
     // are not the Bounce window's. It must not send while it is called.
@@ -155,6 +164,8 @@ private:
     ModelSink model_sink_;
     FolderSink folder_sink_;
     SettingsSink settings_sink_;
+    BalanceSink balance_sink_;
+    BalanceReplySink balance_reply_sink_;
     DeviceSink device_sink_;
     InterfacesSink interfaces_sink_;
     LtcSink ltc_sink_;

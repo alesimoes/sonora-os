@@ -75,6 +75,10 @@ void ControlAdapter::poll(std::vector<CommandOutcome>& replies) {
             monitor_reply_sink_(o.command, r.result == DispatchResult::Ok, r.message);
             continue;
         }
+        if (balance_reply_sink_ && o.command.compare(0, 17, "balance.analysis.") == 0) {
+            balance_reply_sink_(r.result == DispatchResult::Ok, r.message);
+            continue;
+        }
         if (agent_reply_sink_ && o.command.compare(0, 6, "agent.") == 0) {
             agent_reply_sink_(o.command, r.result == DispatchResult::Ok, r.message);
             continue;
@@ -162,6 +166,9 @@ void ControlAdapter::poll(std::vector<CommandOutcome>& replies) {
     }
     if (settings_sink_) {
         for (const api::EngineSettingsReport& r : inbox_.settings) settings_sink_(r);
+    }
+    if (balance_sink_) {
+        for (const api::BalanceSpectra& b : inbox_.balance) balance_sink_(b);
     }
     if (device_sink_) {
         for (const api::EngineEvent& e : inbox_.events) {

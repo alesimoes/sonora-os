@@ -1091,6 +1091,8 @@ signals:
     // Another session was opened (not a refused Open, not a save): the
     // per-session view state of the windows goes back to its defaults.
     void sessionOpened();
+    // A Save As finished: the same session, in another folder.
+    void savedAs();
     // A named session was opened or saved: the launch's "last session".
     void lastSessionChanged(const QString& file);
     void restoredChanged();

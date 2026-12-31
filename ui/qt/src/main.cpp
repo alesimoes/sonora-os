@@ -40,6 +40,7 @@
 #include "keymap_profiles.h"
 #include "loudness/alarm_settings_qt.h"
 #include "loudness/loudness_monitor_model.h"
+#include "loudness/reference_hookup.h"
 #include "measure.h"
 #include "peak_source.h"
 #include "ltc_sync_hookup.h"
@@ -780,6 +781,8 @@ int main(int argc, char** argv) {
     QObject::connect(&session, &SessionModel::contentChanged, &loudness_monitor,
                      [&session, &loudness_monitor]() { loudness_monitor.setTrackNames(session.trackNames()); });
     loudness_monitor.setTrackNames(session.trackNames());
+    // Its Reference view (ADR-0419): references, the live curve, the difference.
+    const sonora::ui::ReferenceView reference_view(engine, model, session, loudness_monitor);
     // Missing audio files (ADR-0301): the engine's standing set, the Notifications
     // entries with Locate and Skip, and the hatched clips in the Edit window.
     MissingMediaModel missing_media(MissingMediaModel::Hooks{
