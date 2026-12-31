@@ -116,3 +116,19 @@ unmeasured (ADR-0354 Unverified).
 Editing the alarm thresholds, saving the window's place across runs, a
 strip's meter click as an entry point, sound. The Track menu is the only
 strip entry; the Mix strips have no context menu of their own yet.
+
+## 6. Reference view (ADR-0419)
+
+A Meters | Reference switch in the header; the Source field is the meters' and
+hides in Reference. Left, 190 px: the reference list (path field, Add
+reference, one row each with on/off, name, length or note, remove). Right:
+Reset, Last 10 s, the level-match figure; the held notice; the state line in
+words; the curves (35 % of the height) and the difference under them, on the
+same logarithmic axis (30 Hz to 15.4 kHz). Excess is `alarm`, missing is
+`kindAudio`, solid from 1.5 dB and faint below. Region labels go outwards
+from their peak and step aside rather than overlap. A curve with no data is
+not drawn; nothing is drawn as zero. Add reference is the primary action
+(filled `brand` once `SButton` has `primary`).
+
+With sources measured, the stacked shares sit under the difference: the five
+largest in their track or bus colour, the rest "Other" in grey.

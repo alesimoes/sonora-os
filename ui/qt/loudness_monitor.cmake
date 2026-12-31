@@ -69,7 +69,7 @@ endforeach()
 unset(_t)
 
 # The window (slice C): the QML over the model, and the goniometer item.
-foreach(_t loudness_monitor_window goniometer_item)
+foreach(_t loudness_monitor_window goniometer_item reference_view)
   add_executable(test_ui_${_t} tests/test_${_t}.cpp)
   target_link_libraries(test_ui_${_t} PRIVATE sonora_ui_qt Qt6::Test)
   add_test(NAME ui_${_t} COMMAND test_ui_${_t})

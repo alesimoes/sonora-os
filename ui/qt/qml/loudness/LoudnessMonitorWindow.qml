@@ -31,6 +31,10 @@ Rectangle {
     readonly property bool hosted: mover !== win && mover.winW !== undefined
     readonly property Item room: mover.parent ? mover.parent : null
     signal closeRequested()
+    // The Reference view's model (ADR-0419); null where it is not wired, and
+    // then there is no switch to it.
+    readonly property QtObject refs: monitor !== null && monitor.reference !== undefined ? monitor.reference : null
+    readonly property bool inReference: refs !== null && refs.viewMode === 1
 
     function clampW(w) { return Math.max(minW, room ? Math.min(w, room.width - 2 * Theme.space2) : w) }
     function clampH(h) { return Math.max(minH, room ? Math.min(h, room.height - 2 * Theme.space2) : h) }
@@ -104,14 +108,36 @@ Rectangle {
         MonitorSourceSelector {
             id: selector
             objectName: "loudnessSourceSelector"
-            anchors { left: title.right; leftMargin: Theme.space4; right: closeButton.left; rightMargin: Theme.space3
+            anchors { left: title.right; leftMargin: Theme.space4; right: views.left; rightMargin: Theme.space3
                       verticalCenter: parent.verticalCenter }
             height: 26
+            // The source is the meters'; the reference view is the mix's.
+            visible: !win.inReference
             sources: bind.sources
             kind: bind.sourceKind
             sourceId: bind.sourceId
             popupParent: win
             onChosen: (k, id) => bind.select(k, id)
+        }
+        Row {
+            id: views
+            anchors { right: closeButton.left; rightMargin: Theme.space3; verticalCenter: parent.verticalCenter }
+            visible: win.refs !== null
+            width: visible ? implicitWidth : 0
+            SButton {
+                objectName: "loudnessViewMeters"
+                height: 24
+                text: "Meters"
+                active: !win.inReference
+                onClicked: if (win.refs !== null) win.refs.viewMode = 0
+            }
+            SButton {
+                objectName: "loudnessViewReference"
+                height: 24
+                text: "Reference"
+                active: win.inReference
+                onClicked: if (win.refs !== null) win.refs.viewMode = 1
+            }
         }
         SButton {
             id: closeButton
@@ -149,6 +175,12 @@ Rectangle {
         anchors { left: parent.left; right: parent.right; top: notice.bottom; bottom: parent.bottom
                   margins: Theme.space2 }
         b: bind
+        visible: !win.inReference
+    }
+    Loader {
+        anchors.fill: plate
+        active: win.inReference
+        sourceComponent: ReferenceView { refs: win.refs }
     }
 
     // --- the corner sets the size ---

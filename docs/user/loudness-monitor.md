@@ -53,6 +53,27 @@ every figure shows `--`, the scope is empty and the lamps are dark with
 Restarts the integrated figure, the range, the histogram, the history and the
 held true-peak lamp.
 
+## Comparing with reference songs
+
+The Reference button at the top turns the window into a comparison with
+finished records. Add up to 8 of them (WAV, BWF or MP3): drop the files on
+the window, use Add reference, or type a path and press Enter. Each is
+measured once; the curve is kept with the session, so it still works if the
+file or its drive is gone (the row then says so). The audio is not copied.
+
+Press play. The top plot shows the average of the references that are on and
+the average of your mix after the master, at the same level. The lower plot
+is the difference: red where the mix has too much, blue where it has too
+little, labelled with the frequency and the decibels. Under each red or blue
+region is the bus or track that occupies most of that band before the master,
+and the plot below shows each one's part of every frequency. A label says who
+is there, not who is to blame: check by ear.
+
+The average runs since Reset; Last 10 s shows only what was just played, to
+try a change. Nothing is measured while recording, while anything is soloed
+or while stopped. The references are measured with a window of about a third
+of a second, so very short songs or silence are refused.
+
 ## What is not there yet
 
 Changing the lamps' thresholds from the window, remembering the window's
