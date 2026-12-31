@@ -51,7 +51,7 @@ BalanceSpectra sample(std::size_t sources) {
 }
 
 void commands() {
-    CHECK(kProtocolVersion == 135);
+    CHECK(kProtocolVersion == 136);
     const sonora::CommandSpec* set = sonora::find_command(kCommandBalanceAnalysisSet);
     const sonora::CommandSpec* reset = sonora::find_command(kCommandBalanceAnalysisReset);
     CHECK(set != nullptr && set->takes_argument && sonora::is_engine_command(set->id));

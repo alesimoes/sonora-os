@@ -16,7 +16,7 @@ constexpr int kStereoLockBands = 6;
 
 // The processor publishes its readings as four curves, one unit each, the
 // series one after the other, six points a series (stereo_lock/src/descriptor_ui.cpp,
-// kCurves): the telemetry region has 8 meters and 4 curves (api/wire.h), too
+// kCurves): the telemetry region has 16 meters and 4 curves (api/wire.h), too
 // few for a curve a series. If the processor changes them, change them here
 // and nowhere else.
 constexpr int kStereoLockBalance = 0;      // dB, positive = right louder; in, out, applied

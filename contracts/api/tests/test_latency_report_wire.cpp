@@ -122,7 +122,7 @@ bool valid(const Value& s, const Value& v) {
     return true;
 }
 
-void version() { CHECK(kProtocolVersion == 135); }
+void version() { CHECK(kProtocolVersion == 136); }
 
 InsertFields insert(uint32_t flags, uint32_t latency) {
     InsertFields f;

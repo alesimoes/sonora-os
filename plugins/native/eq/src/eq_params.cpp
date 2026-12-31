@@ -148,6 +148,11 @@ constexpr float kCurveDbMin = -24.0f, kCurveDbMax = 24.0f;
 constexpr MeterDecl moved(const char* id, const char* name) {
     return {id, name, "dB", MeterKind::Other, -24.0f, 24.0f};
 }
+// Then the level of the band's region (kLevelMeterSlot + gain band), over the
+// range of its threshold control, so the two sit on one scale.
+constexpr MeterDecl level(const char* id, const char* name) {
+    return {id, name, "dB", MeterKind::Other, -80.0f, 0.0f};
+}
 const MeterDecl kMeters[] = {
     kInputMeter,
     kOutputMeter,
@@ -157,6 +162,12 @@ const MeterDecl kMeters[] = {
     moved("bell2_dyn", "Bell 2 dynamic"),
     moved("bell3_dyn", "Bell 3 dynamic"),
     moved("bell4_dyn", "Bell 4 dynamic"),
+    level("low_shelf_level", "Low shelf level"),
+    level("high_shelf_level", "High shelf level"),
+    level("bell1_level", "Bell 1 level"),
+    level("bell2_level", "Bell 2 level"),
+    level("bell3_level", "Bell 3 level"),
+    level("bell4_level", "Bell 4 level"),
 };
 // Slot 0 the whole response, slot 1 the selected band; the host's control
 // thread writes both from the ResponseModel (eq_response.cpp), never process().

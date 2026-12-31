@@ -43,10 +43,13 @@ const api::PluginParam* band_sibling(const api::PluginInfo& plugin, const api::P
     return nullptr;
 }
 
-// The meter saying how far the band stands from its set gain, empty when the
-// plug-in publishes none.
-QString band_dyn_meter(const api::PluginInfo& plugin, const api::PluginParam& freq) {
-    const std::string id = band_stem(freq) + "_dyn";
+// A meter of the band's own, empty when the plug-in publishes none: "_dyn",
+// how far it stands from its set gain, or "_level", what its threshold is
+// compared with.
+QString band_meter(const api::PluginInfo& plugin, const api::PluginParam& freq, const char* tail) {
+    const std::string stem = band_stem(freq);
+    if (stem.empty()) return {};
+    const std::string id = stem + tail;
     for (const api::PluginMeterInfo& m : plugin.meters)
         if (m.id == id) return q(id);
     return {};
@@ -153,8 +156,17 @@ void InsertModel::refreshGraphs() {
             n.insert(QStringLiteral("place"), named ? q(place->labels[static_cast<std::size_t>(at)]) : QString());
             // Named only for a band that is dynamic now: a range of 0 moves nothing.
             const api::PluginParam* range = band_sibling(*p, *b.freq, "_range");
-            const bool dynamic = range != nullptr && ctl_.value(panel_insert_, *range) != 0.0f;
-            n.insert(QStringLiteral("dynMeter"), dynamic ? band_dyn_meter(*p, *b.freq) : QString());
+            const float reach = range != nullptr ? ctl_.value(panel_insert_, *range) : 0.0f;
+            n.insert(QStringLiteral("dynMeter"), reach != 0.0f ? band_meter(*p, *b.freq, "_dyn") : QString());
+            n.insert(QStringLiteral("range"), static_cast<qreal>(reach));
+            n.insert(QStringLiteral("levelMeter"), band_meter(*p, *b.freq, "_level"));
+            const api::PluginParam* thr = band_sibling(*p, *b.freq, "_threshold");
+            n.insert(QStringLiteral("hasThreshold"), thr != nullptr);
+            if (thr != nullptr) {
+                n.insert(QStringLiteral("threshold"), static_cast<qreal>(ctl_.value(panel_insert_, *thr)));
+                n.insert(QStringLiteral("thresholdMin"), static_cast<qreal>(thr->min));
+                n.insert(QStringLiteral("thresholdMax"), static_cast<qreal>(thr->max));
+            }
             nodes << n;
         }
     } else if (k == GraphKind::Transfer) {

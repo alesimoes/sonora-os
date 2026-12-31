@@ -137,4 +137,32 @@ private:
     double peak2_ = 0.0;
 };
 
+// What an editor draws against the band's threshold: the level the detector
+// compares with it, the loudest since the last reading. Up at once, down no
+// faster than kFallDbPerS: the editor reads some 30 times a second, and a hit
+// between two of its readings must still be seen.
+class LevelMeter {
+public:
+    static constexpr double kFloorDb = -120.0;
+    static constexpr double kFallDbPerS = 60.0;
+
+    void reset() noexcept SONORA_RT {
+        peak2_ = 0.0;
+        db_ = kFloorDb;
+    }
+    void hear(double env2) noexcept SONORA_RT { peak2_ = env2 > peak2_ ? env2 : peak2_; }
+    // `seconds` of signal since the last reading.
+    double read(double seconds) noexcept SONORA_RT {
+        const double now = 0.5 * dsp::gain_to_db(peak2_, 2.0 * kFloorDb);
+        const double fallen = db_ - kFallDbPerS * seconds;
+        peak2_ = 0.0;
+        db_ = now > fallen ? now : fallen;
+        return db_;
+    }
+
+private:
+    double peak2_ = 0.0;
+    double db_ = kFloorDb;
+};
+
 }  // namespace sonora::native::eqdsp

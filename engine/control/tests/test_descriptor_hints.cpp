@@ -188,7 +188,7 @@ void frames() {
     check(apply_descriptor_hints(p, kGood), "a catalog entry with hints");
     plugin::TelemetrySnapshot s;
     s.sequence = 7;
-    s.meter_mask = 0xFFu;   // a plugin that says it published all eight
+    s.meter_mask = 0xFFFFu;   // a plugin that says it published every slot
     for (uint32_t i = 0; i < plugin::kMaxTelemetryMeters; ++i) s.meters[i] = float(i);
     s.curve_points[0] = 128;
     s.curve_points[1] = 64;   // a curve the catalog never declared

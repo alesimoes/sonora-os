@@ -3,7 +3,8 @@
 // How far a dynamic EQ band has moved (ADR-0396), on FakeEngine's EQ with a
 // range and a "_dyn" meter given to Bell 1: the graph draws from the node to
 // where the gain stands, the band's section says the same number, and neither
-// does for a range of 0 or a frame that went stale.
+// does for a range of 0 or a frame that went stale. The band's level is drawn
+// against its threshold on the section, with a range of 0 too.
 #include <QGuiApplication>
 #include <QQuickItem>
 #include <QQuickView>
@@ -58,6 +59,7 @@ struct Rig {
     uint64_t now = 5'000'000'000ull;
     model::Id eq = kNoId;
     uint32_t dyn_slot = 0;
+    uint32_t sequence = 0;
 
     static api::testing::FakeEngine::Config config() {
         api::testing::FakeEngine::Config c;
@@ -100,6 +102,15 @@ struct Rig {
         if (!p.params.empty() && p.params.back().key == "b1_range") {
             p.params.back().default_value = range;
         } else {
+            api::PluginParam thr;
+            thr.index = static_cast<uint32_t>(p.params.size());
+            thr.key = "b1_threshold";
+            thr.name = "Bell 1 threshold";
+            thr.min = -80.0f;
+            thr.max = 0.0f;
+            thr.default_value = -30.0f;
+            thr.unit = "dB";
+            p.params.push_back(thr);
             api::PluginParam r;
             r.index = static_cast<uint32_t>(p.params.size());
             r.key = "b1_range";
@@ -109,6 +120,15 @@ struct Rig {
             r.default_value = range;
             r.unit = "dB";
             p.params.push_back(r);
+            api::PluginMeterInfo l;
+            l.slot = static_cast<uint32_t>(p.meters.size());
+            l.id = "b1_level";
+            l.name = "Bell 1 level";
+            l.unit = "dB";
+            l.kind = static_cast<uint32_t>(api::PluginMeterKind::Other);
+            l.min = -80.0f;
+            l.max = 0.0f;
+            p.meters.push_back(l);
             api::PluginMeterInfo m;
             m.slot = static_cast<uint32_t>(p.meters.size());
             m.id = "b1_dyn";
@@ -123,13 +143,14 @@ struct Rig {
         inserts.onCatalog(c);
     }
 
-    void publish(float moved) {
+    void publish(float moved, float level) {
         api::PluginTelemetry t;
         t.insert = eq;
-        t.sequence = 1;
-        t.meter_mask = 1u << dyn_slot;
+        t.sequence = ++sequence;
+        t.meter_mask = 3u << (dyn_slot - 1);
         t.meters.assign(dyn_slot + 1, 0.0f);
         t.meters[dyn_slot] = moved;
+        t.meters[dyn_slot - 1] = level;
         t.curves = {std::vector<float>(128, 0.0f)};
         inserts.onTelemetry(t);
         QCoreApplication::processEvents();
@@ -177,7 +198,7 @@ int graph_and_section_show_the_movement() {
     CHECK(QTest::qWaitForWindowExposed(&view));
     r.inserts.openPanel(0, 0);
     r.give_bell1_dynamics(-6.0f);
-    r.publish(-3.2f);
+    r.publish(-3.2f, -24.0f);
 
     QQuickItem* root = view.rootObject();
     QQuickItem* moved = named(root, k("graphDyn_2"));
@@ -193,6 +214,25 @@ int graph_and_section_show_the_movement() {
     CHECK(!named(root, k("sectionDynamic_Low shelf"))->isVisible());
     // The graph says it, so no bar repeats it.
     CHECK(!named(root, k("meter_b1_dyn"))->isVisible());
+    CHECK(!named(root, k("meter_b1_level"))->isVisible());
+    CHECK(moved->property("over").toBool());
+    // The level against the threshold, with what passes it.
+    QQuickItem* level = named(root, k("sectionLevel_Bell 1"));
+    CHECK(level != nullptr && level->isVisible() && !named(root, k("sectionLevel_Low shelf"))->isVisible());
+    CHECK(named(level, k("bandLevelText"))->property("text").toString() == k("-24.0 dB  +6.0 over"));
+    CHECK(named(level, k("bandLevelOver"))->width() > 0);
+    CHECK(named(level, k("bandMovedText"))->property("text").toString() == k("-3.2 of -6.0 dB"));
+    r.publish(0.0f, -50.0f);
+    CHECK(named(level, k("bandLevelOver"))->width() == 0);
+    CHECK(!named(root, k("graphDyn_2"))->property("over").toBool());
+    // No range: the level stays and the band says it does nothing.
+    r.give_bell1_dynamics(0.0f);
+    r.publish(0.0f, -24.0f);
+    level = named(root, k("sectionLevel_Bell 1"));
+    CHECK(level != nullptr && level->isVisible());
+    CHECK(named(level, k("bandMovedText"))->property("text").toString() == k("Range 0: does nothing"));
+    r.give_bell1_dynamics(-6.0f);
+    r.publish(-3.2f, -24.0f);
 
     // The frames stop: nothing is drawn from the last one.
     r.now += 2'000'000'000ull;

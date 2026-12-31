@@ -51,11 +51,11 @@ Item {
             }
         }
     }
-    // The view's primary action: filled green (Theme.brand) once SButton has
-    // its `primary` property (another branch): set `primary: true` here.
+    // The panel's main action: nothing works without a reference.
     SButton {
         id: browse
         objectName: "balanceBrowse"
+        primary: true
         anchors { left: parent.left; right: parent.right; top: field.bottom; topMargin: Theme.space1 }
         height: 26
         text: "Add reference..."

@@ -65,7 +65,7 @@ constexpr std::size_t kMaxParamKeyBytes = 256;
 // curve counts are the telemetry region's (contracts/plugin/telemetry.h),
 // restated because this module may not include it.
 constexpr std::size_t kMaxParamSectionBytes = 64;
-constexpr std::size_t kMaxPluginMeters = 8;
+constexpr std::size_t kMaxPluginMeters = 16;  // protocol 136 (ADR-0396 section 7)
 constexpr std::size_t kMaxPluginCurves = 4;  // protocol 117 (ADR-0352)
 constexpr std::size_t kMaxCurvePoints = 128;
 
