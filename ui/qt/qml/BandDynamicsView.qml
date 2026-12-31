@@ -18,7 +18,7 @@ Item {
     property color tint: Theme.input
     property int px: 10
 
-    readonly property bool shown: band !== null && band.levelMeter !== undefined && band.levelMeter !== ""
+    readonly property bool shown: !!band && band.levelMeter !== undefined && band.levelMeter !== ""
                                   && band.hasThreshold === true
     readonly property var level: shown ? values[band.levelMeter] : undefined
     // Far below the scale is a band nobody listens to, or silence.

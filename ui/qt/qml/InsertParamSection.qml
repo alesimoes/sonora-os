@@ -30,12 +30,12 @@ Column {
     // The band of the response graph this group sets, when it is dynamic, and
     // how far it stands from its set gain now: the number the graph shows.
     readonly property var dynBand: named && inserts !== null
-                                   ? (inserts.panelNodes.find(n => n.name === modelData.name && n.dynMeter !== ""
+                                   ? (inserts.panelNodes?.find(n => n.name === modelData.name && n.dynMeter !== ""
                                                                    && !n.bypassed) ?? null) : null
     readonly property var dynNow: dynBand !== null ? inserts.panelMeterValues[dynBand.dynMeter] : undefined
     // The band whether dynamic or not, when it has a threshold and says its level.
     readonly property var levelBand: named && inserts !== null
-                                     ? (inserts.panelNodes.find(n => n.name === modelData.name && !n.bypassed
+                                     ? (inserts.panelNodes?.find(n => n.name === modelData.name && !n.bypassed
                                                                      && n.hasThreshold === true
                                                                      && n.levelMeter !== "") ?? null) : null
     objectName: "section_" + modelData.name

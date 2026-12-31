@@ -129,14 +129,14 @@ void refusals() {
                        "\"section\": \"" + std::string(65, 'x') + "\", \"widget\": \"knob\"")),
           "a section past 64 bytes");
     std::string many = "\"meters\": [";
-    for (int i = 0; i < 9; ++i)
+    for (std::size_t i = 0; i <= api::wire::kMaxPluginMeters; ++i)
         many += std::string(i ? "," : "") + "{\"id\":\"m" + std::to_string(i) +
                 "\",\"name\":\"M\",\"unit\":\"dB\",\"kind\":\"other\",\"min\":0.0,\"max\":1.0}";
     many += "]";
-    std::string nine = kGood;
-    const auto at = nine.find("\"meters\"");
-    nine.replace(at, nine.find("],", at) + 1 - at, many);
-    check(refused(nine), "nine meters");
+    std::string over = kGood;
+    const auto at = over.find("\"meters\"");
+    over.replace(at, over.find("],", at) + 1 - at, many);
+    check(refused(over), "one meter past the limit");
 }
 
 void bundles() {
