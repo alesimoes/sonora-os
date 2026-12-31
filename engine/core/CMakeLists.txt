@@ -22,6 +22,7 @@ add_library(sonora_core STATIC
   src/automation_apply_strips.cpp
   src/strip_automation.cpp
   src/monitor_tap.cpp
+  src/balance_tap.cpp
   src/monitor_section.cpp
   src/direct_monitor.cpp
   src/session_monitor.cpp
@@ -257,6 +258,12 @@ add_test(NAME heap_counter COMMAND test_heap_counter)
 add_executable(test_monitor_tap_rt tests/test_monitor_tap_rt.cpp)
 target_link_libraries(test_monitor_tap_rt PRIVATE sonora_core)
 add_test(NAME engine_monitor_tap_rt COMMAND test_monitor_tap_rt)
+
+# The Reference view's tap (ADR-0419): many strips in one aligned chunk, a
+# full ring, a table change, graph workers, and no heap in process().
+add_executable(test_balance_tap_rt tests/test_balance_tap_rt.cpp)
+target_link_libraries(test_balance_tap_rt PRIVATE sonora_core Threads::Threads)
+add_test(NAME engine_balance_tap_rt COMMAND test_balance_tap_rt)
 
 # Loop record (ADR-0016): one file per track through every wrap, each wrap
 # marked in band and kept in the take's wrap list, a lost one keeping its

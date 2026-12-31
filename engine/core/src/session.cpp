@@ -342,6 +342,7 @@ Session::Session(SessionConfig cfg)
     }
     master_meter_.prepare(cfg_.sample_rate, max_block_, 2);
     monitor_tap_.prepare(cfg_.sample_rate, max_block_);
+    balance_tap_.prepare(cfg_.sample_rate, max_block_, tracks, max_buses_);
     // Each return's meter (ADR-0244): what it sends on, after its fader,
     // peak only, as a track's.
     dsp::TrackMeter::Options aux_meter;
@@ -1605,6 +1606,7 @@ void Session::process(const backend::AudioBlock& raw) noexcept SONORA_RT {
         }
         invalid_plan_blocks_.fetch_add(1, std::memory_order_relaxed);
     }
+    balance_tap_.begin_block(plan_valid_ && rolling && !recording && !mix_any_solo_);
     // Under varispeed a chunk reads n * ratio source frames and one more to
     // interpolate: it is cut so those fit vs_buf_.
     uint32_t chunk_max = max_block_;
@@ -1621,6 +1623,7 @@ void Session::process(const backend::AudioBlock& raw) noexcept SONORA_RT {
         block_done_ = off;
         mix(*plan, block, off, n, rolling, recording,
             vs_on_ ? vs_from : loop_frame(playhead, off));
+        balance_tap_.end_mix(n, mix_stamp_);
         edge_ramps_.advance(n);
         reseek_ = false;
         off += n;
@@ -1905,7 +1908,7 @@ void Session::mix_node(const MixPass& pass, uint32_t ni) noexcept SONORA_RT {
                 const PlanTrack& pt = plan.tracks[node.track];
                 apply_track_fader(plan, pt, stereo, in, out, n, from, 0);
                 track_meters_[pt.engine_track].process(out, n);
-                monitor_tap_.feed(TapSource::Track, pt.engine_track, out, n);
+                feed_taps(TapSource::Track, pt.engine_track, out, pass);
                 if (direct_.takes(pt.engine_track)) {
                     direct_.weigh(pt.engine_track, monitor_pos_[pt.engine_track]);
                     direct_.add(pt.engine_track, out);
@@ -2023,7 +2026,7 @@ void Session::mix_node(const MixPass& pass, uint32_t ni) noexcept SONORA_RT {
                 apply_track_fader(plan, pt, plan_track_out(pt) >= 2, in, out, n, from,
                                   chain_lag(plan, chain));
                 track_meters_[pt.engine_track].process(out, n);
-                monitor_tap_.feed(TapSource::Track, pt.engine_track, out, n);
+                feed_taps(TapSource::Track, pt.engine_track, out, pass);
                 if (direct_.takes(pt.engine_track)) direct_.leave(pt.engine_track, out, n);
                 return;
             }
@@ -2093,7 +2096,7 @@ void Session::mix_node(const MixPass& pass, uint32_t ni) noexcept SONORA_RT {
                 // plan_in_bounds() held b below max_buses_. One AuxFader per
                 // bus in a plan, so one writer per meter a callback.
                 aux_meters_[b].process(out, n);
-                monitor_tap_.feed(TapSource::Bus, b, out, n);
+                feed_taps(TapSource::Bus, b, out, pass);
                 return;
             }
             case NodeKind::BusSum:
@@ -2145,7 +2148,7 @@ void Session::mix_node(const MixPass& pass, uint32_t ni) noexcept SONORA_RT {
             }
         }
         master_meter_.process(out, n);
-        monitor_tap_.feed(TapSource::Master, 0, out, n);
+        feed_taps(TapSource::Master, 0, out, pass);
         if (plan.monitor_out[0] < block.output_count) {
             std::memcpy(block.outputs[plan.monitor_out[0]] + offset, L, n * sizeof(float));
         }

@@ -9,6 +9,8 @@ add_library(sonora_control STATIC
   src/monitor_tap_commands.cpp
   src/monitor_tap_follower.cpp
   src/monitor_tap_publisher.cpp
+  src/balance_analyser.cpp
+  src/balance_commands.cpp
   src/group_arm.cpp
   src/varispeed_command.cpp
   src/state_publisher.cpp
@@ -26,6 +28,7 @@ add_library(sonora_control STATIC
   src/engine_control_server_save.cpp
   src/engine_control_server_snapshots.cpp
   src/engine_control_server_missing.cpp
+  src/engine_control_server_balance.cpp
   src/engine_control_server_standing.cpp
   src/engine_control_server_tonematch.cpp
   src/engine_control_server_greet.cpp
@@ -199,7 +202,7 @@ target_include_directories(sonora_control PUBLIC include)
 # a session folder with (ADR-0015 update of 2026-10-25).
 target_link_libraries(sonora_control PUBLIC sonora_core sonora_api sonora_platform sonora_audiofile
   sonora_model sonora_session_files sonora_plugin_client sonora_plugin_probe_record sonora_plugin_host_control
-  sonora_editor_service_hosted sonora_sync sonora_clock_domain
+  sonora_editor_service_hosted sonora_sync sonora_clock_domain sonora_spectral_match
   PRIVATE sonora_json sonora_version sonora_sha256)
 
 # The saver thread (ADR-0015 §6, update of 2026-10-25): syncs only after a
@@ -548,6 +551,12 @@ add_test(NAME session_commands COMMAND test_session_commands)
 add_executable(test_monitor_tap_follower tests/test_monitor_tap_follower.cpp)
 target_link_libraries(test_monitor_tap_follower PRIVATE sonora_control)
 add_test(NAME control_monitor_tap_follower COMMAND test_monitor_tap_follower)
+
+# The Reference view's analyser, commands and messages (ADR-0419): fed
+# through a tap of its own, and once through the server.
+add_executable(test_balance_analysis tests/test_balance_analysis.cpp)
+target_link_libraries(test_balance_analysis PRIVATE sonora_control Threads::Threads)
+add_test(NAME control_balance_analysis COMMAND test_balance_analysis)
 
 add_executable(test_group_arm_overlap tests/test_group_arm_overlap.cpp)
 target_link_libraries(test_group_arm_overlap PRIVATE sonora_control)

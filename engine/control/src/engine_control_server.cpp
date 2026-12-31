@@ -41,6 +41,7 @@
 #include "sonora/model/replication.h"
 #include "sonora/model/session_file.h"
 #include "sonora/monitor_section_commands.h"
+#include "sonora/balance_commands.h"
 #include "sonora/monitor_tap_commands.h"
 #include "sonora/monitor_tap_follower.h"
 #include "sonora/playback_controller.h"
@@ -229,6 +230,8 @@ EngineControlServer::EngineControlServer(Session& session, backend::AudioBackend
     monitor_follower_ = std::make_unique<MonitorTapFollower>(
         session_.monitor_tap(), static_cast<uint32_t>(session_.tracks().size()),
         session_.max_buses());
+    balance_ = std::make_unique<BalanceService>(session_.balance_tap(), session_.transport(),
+                                                session_.config().sample_rate);
     playback_->set_input_monitoring(opts_.input_monitoring);
     DiskThread& disk = session_.disk();
     saver_ = std::make_unique<SessionSaver>([&disk]() { return disk.checkpoints(); },
@@ -675,6 +678,7 @@ EngineControlServer::EngineControlServer(Session& session, backend::AudioBackend
     install_monitor_section_commands(registry_, session_);
     install_monitor_tap_commands(registry_, *monitor_follower_,
                                  [this]() { return document_->current(); });
+    install_balance_commands(registry_, *balance_);
     for (const auto& spec : command_catalog()) {
         if (spec.domain == CommandDomain::Engine && registry_.implemented(spec.id)) {
             implemented_.push_back(spec.id);
