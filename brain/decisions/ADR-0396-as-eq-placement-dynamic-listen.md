@@ -15,6 +15,8 @@ listed what a current parametric EQ has and ours lacked).
 - Section 4: Listen plays the band's region of the EQ's input, the signal the
   detector hears. It is never in a bounce and never saved.
 - Section 5: the panel gets a second unit that shows one band at a time.
+- Section 7 (amendment, 2026-12-31): each band also says the level its threshold
+  is compared with; the contract goes from 8 to 16 meters a plug-in.
 - Section 6: figures were not measured when this was written; the bars are in
   `plugins/native/eq/quality.json` and the suite holds them.
 
@@ -87,9 +89,32 @@ and a meter for each dynamic band says how far it has moved.
 
 ## 6. Consequences
 
-- The meters fill the eight telemetry slots of the contract; another meter needs
-  one freed or the contract grown.
+- The meters filled the eight telemetry slots of the contract; section 7 grew it.
 - With all six bands dynamic the matched design runs six times every 16 samples.
   The suite holds three dynamic bands at 2x to class A and reports six.
 - Linear phase, spectral dynamics, auto gain, an external key and slopes over
   48 dB/oct are not here.
+
+## 7. Amendment (2026-12-31): what the threshold catches
+
+The owner could see neither what passes a band's threshold nor how far the band
+moves. In the session three bands had a threshold, an attack and a release and
+a Range of 0 or -0.02 dB: they did nothing, and the panel did not say so. The one
+band that worked was bell 3, and the strip opens on the low shelf.
+
+- Meters 8 to 13, `<band>_level`, -80 to 0 dB as the threshold control: the
+  loudest squared envelope of the band's region since the last reading, which is
+  what the detector compares with the threshold. It rises at once and falls at
+  60 dB/s, so a hit between two readings of the editor is seen; for a steady tone
+  it is the detector's level.
+- It is published for a dynamic band, and for every band that is on (a notch
+  apart) while an editor asks for the spectrum, so a threshold can be set before
+  the range. Shown only, the region filter reaches no output and starts again
+  from rest when a detector or Listen first hears it: the sound is the same with
+  the editor open or closed. The cost while open is up to six region filters.
+- Contract: `kMaxTelemetryMeters` and `wire::kMaxPluginMeters` go from 8 to 16,
+  telemetry layout 4, protocol 136. Rejected: carrying the levels in a curve (a
+  curve has one writer, the host's control thread for a processor with a
+  response model) and replacing the `_dyn` meters (slots are append-only).
+- The strip and the plain panel draw both (`BandDynamicsView.qml`), a Range of 0
+  is said in words, and the strip opens on the band that is dynamic.

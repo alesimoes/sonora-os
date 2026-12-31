@@ -502,7 +502,11 @@ namespace sonora::api {
 //   (ADR-0398).
 // 134 (ADR-0418): operation SetMarkerRange, a marker's start and length in
 //   one step, which an older op codec refuses as an unknown kind.
-constexpr uint32_t kProtocolVersion = 134;
+// 136 (ADR-0396 section 7): wire::kMaxPluginMeters goes from 8 to 16, with the
+//   telemetry region's kMaxTelemetryMeters (layout version 4). A 134 decoder
+//   refuses a PluginInfo or a PluginTelemetry with a ninth meter. No message
+//   layout, state layout, session or window format change. 135 is ADR-0419's.
+constexpr uint32_t kProtocolVersion = 136;
 
 // ADR-0279: an interface offers Combine to Stereo and Split to Mono only to
 // an engine announcing this.
@@ -1159,7 +1163,7 @@ struct PluginTelemetry {
     uint64_t insert = 0;     // the insert's model id
     uint32_t sequence = 0;   // the plugin's frame count; a repeat is not sent
     uint32_t meter_mask = 0; // bit n: meters[n] is a published value
-    std::vector<float> meters;               // by PluginMeterInfo::slot, at most 8
+    std::vector<float> meters;               // by PluginMeterInfo::slot, at most 16
     std::vector<std::vector<float>> curves;  // by PluginCurveInfo::slot, at most 4
     // Protocol 95 (ADR-0272), each empty when not sent. The spectrum of the
     // insert's input and output, kSpectrumBins values in dB full scale on

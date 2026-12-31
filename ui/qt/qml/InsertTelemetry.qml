@@ -264,6 +264,8 @@ Column {
                      // drawn, else a bar, and only for the bands that do.
                      && !(telemetry.graphKind === "frequency" && telemetry.hasCurve && modelData.id.endsWith("_dyn"))
                      && (now.valid === true || !modelData.id.endsWith("_dyn"))
+                     // A band's level is drawn against its threshold, on the band's controls.
+                     && !telemetry.graphNodes.some(n => n.levelMeter === modelData.id)
             height: visible ? implicitHeight : 0
             fraction: now.valid === true ? now.fraction : 0
             valueText: now.valid === true ? now.text : ""

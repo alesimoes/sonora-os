@@ -36,9 +36,9 @@ PluginTelemetry with_curves(std::size_t n) {
 }
 
 void version_and_cap() {
-    CHECK(kProtocolVersion == 134);
+    CHECK(kProtocolVersion == 136);
     CHECK(wire::kMaxPluginCurves == 4);
-    CHECK(wire::kMaxPluginMeters == 8);
+    CHECK(wire::kMaxPluginMeters == 16);
 }
 
 void four_round_trip() {
@@ -57,6 +57,20 @@ void four_round_trip() {
     }
 }
 
+// ADR-0396 section 7: sixteen meters, the last slot's bit included.
+void sixteen_meters() {
+    std::string bytes, error;
+    PluginTelemetry t = with_curves(1);
+    t.meters.assign(16, -30.0f);
+    t.meters[15] = -12.5f;
+    t.meter_mask = 0x8001u;
+    PluginTelemetry back;
+    CHECK(wire::encode(t, bytes, error) && wire::decode(bytes, back, error));
+    CHECK(back.meters == t.meters && back.meter_mask == 0x8001u);
+    t.meters.push_back(0.0f);
+    CHECK(!wire::encode(t, bytes, error));
+}
+
 void five_refused() {
     std::string bytes, error;
     CHECK(!wire::encode(with_curves(5), bytes, error));
@@ -68,6 +82,7 @@ void five_refused() {
 int main() {
     version_and_cap();
     four_round_trip();
+    sixteen_meters();
     five_refused();
     if (failures == 0) std::printf("test_api_plugin_curves: pass\n");
     return failures == 0 ? 0 : 1;

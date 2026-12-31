@@ -196,7 +196,7 @@ Sources: `ui/qt/qml/FaceplateStereoLock.qml` (panel), `FaceStereoLockStrip.qml`,
   target is met by the markers and switches in the drawing's own pixels.
 - Telemetry and ids, as the processor's `plugins/native/stereo_lock/src/descriptor.cpp` has them, all kept in
   `stereo_lock_layout.h` only: four curves of six points, one point a band (`balance_in`, `balance_out`, `corr_in`,
-  `corr_out`; the telemetry region carries at most 8 meters, so 24 readings cannot be meters); a curve point that is not
+  `corr_out`; the telemetry region carries at most 16 meters, so 24 readings cannot be meters); a curve point that is not
   a number, a point at or under -500 (the processor's `kNoReading` sentinel, -1000), or a frame with no curve, is no
   reading. The processor publishes the sentinel below -90 dBFS rather than NaN (the telemetry block would turn a NaN into 0
   and count it rejected), so a silent band shows `--`, not a stale value. Parameter ids: `mix output threshold window attack release

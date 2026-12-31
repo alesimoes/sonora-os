@@ -22,10 +22,25 @@ FacePanel {
 
     readonly property var tabs: spec.tabs !== undefined ? spec.tabs : []
     readonly property var detail: spec.detail !== undefined ? spec.detail : []
+    readonly property var nodes: face.inserts !== null ? face.inserts.panelNodes : []
+    function nodeOf(band) { return nodes.find(n => n.number === band) ?? null }
+    // With no band picked, the one that is working: opened on the low shelf, a
+    // panel whose bell 3 is dynamic showed nothing moving. Chosen when the
+    // insert opens and not again, so a range turned to 0 does not change band.
+    property int preferred: 0
+    readonly property string slotKey: face.inserts !== null ? face.inserts.panelTrack + ":" + face.inserts.panelSlot : ""
+    function prefer() {
+        const t = tabs.find(t => { const n = nodeOf(t.band); return n !== null && n.dynMeter !== "" && !n.bypassed })
+        preferred = t !== undefined ? t.band : 0
+    }
+    // Later: the insert's nodes follow its slot.
+    onSlotKeyChanged: Qt.callLater(prefer)
+    Component.onCompleted: Qt.callLater(prefer)
     readonly property var tab: {
         let first = null
+        const wanted = selectedBand > 0 ? selectedBand : preferred
         for (const t of tabs) {
-            if (t.band === selectedBand) return t
+            if (t.band === wanted) return t
             if (first === null && t.meter !== "") first = t
         }
         return first !== null ? first : ({ band: 0, tag: "", name: "", meter: "" })
@@ -42,7 +57,7 @@ FacePanel {
     readonly property int hub: 58
 
     objectName: "faceBandStrip"
-    height: 124
+    height: 168
     paintTop: spec.top
     paintBottom: spec.bottom
     ink: spec.ink
@@ -77,6 +92,17 @@ FacePanel {
                 color: tabKey.picked ? "#101214" : strip.ink
                 font { family: Theme.fontFamily; pixelSize: 11; weight: Font.Bold }
             }
+            // How much of its range each band is using now, whichever is picked.
+            Rectangle {
+                objectName: "faceBandTabMoved_" + tabKey.modelData.band
+                readonly property var node: strip.nodeOf(tabKey.modelData.band)
+                readonly property var now: node !== null && node.dynMeter !== "" && !node.bypassed
+                                           ? strip.face.meterValues[node.dynMeter] : undefined
+                visible: now !== undefined && now.valid === true && Math.abs(now.value) >= 0.1
+                x: 2; y: parent.height - 4; height: 3
+                width: visible ? (parent.width - 4) * Math.min(1, Math.abs(now.value / node.range)) : 0
+                color: Theme.alarm
+            }
             MouseArea {
                 anchors.fill: parent
                 cursorShape: Qt.PointingHandCursor
@@ -93,13 +119,23 @@ FacePanel {
         font { family: Theme.fontFamily; pixelSize: 10; weight: Font.Bold; letterSpacing: 0.6 }
     }
 
-    // How far the band stands from its set gain now, once it is dynamic.
+    // The controls that make the band dynamic, and under them what passes the
+    // threshold and how far the band has gone.
+    BandDynamicsView {
+        objectName: "faceBandDynamics"
+        x: 300; y: 122
+        width: 570; px: 11
+        visible: shown && strip.tab.meter !== ""
+        band: strip.nodeOf(strip.tab.band)
+        values: strip.face.meterValues
+        ink: strip.ink
+        tint: strip.bandInk(strip.tab.band)
+    }
     Text {
         objectName: "faceBandMoved"
-        readonly property var now: strip.face.meterValues[strip.tab.meter]
         x: 635 - width / 2; y: 10
         visible: strip.tab.meter !== ""
-        text: "DYNAMIC" + (now !== undefined && now.valid === true ? "   NOW " + now.text : "")
+        text: "DYNAMIC"
         color: strip.ink
         font { family: Theme.fontFamily; pixelSize: 10; weight: Font.Bold; letterSpacing: 1.2; features: { "tnum": 1 } }
     }

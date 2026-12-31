@@ -33,6 +33,11 @@ Column {
                                    ? (inserts.panelNodes.find(n => n.name === modelData.name && n.dynMeter !== ""
                                                                    && !n.bypassed) ?? null) : null
     readonly property var dynNow: dynBand !== null ? inserts.panelMeterValues[dynBand.dynMeter] : undefined
+    // The band whether dynamic or not, when it has a threshold and says its level.
+    readonly property var levelBand: named && inserts !== null
+                                     ? (inserts.panelNodes.find(n => n.name === modelData.name && !n.bypassed
+                                                                     && n.hasThreshold === true
+                                                                     && n.levelMeter !== "") ?? null) : null
     objectName: "section_" + modelData.name
     spacing: 0
 
@@ -102,6 +107,15 @@ Column {
     }
     // Air between the rule and the first row of controls.
     Item { visible: section.named && !section.collapsed; width: 1; height: visible ? Theme.space1 : 0 }
+    BandDynamicsView {
+        objectName: "sectionLevel_" + section.modelData.name
+        visible: !section.collapsed && shown
+        width: section.width
+        height: visible ? implicitHeight + Theme.space1 : 0
+        band: section.levelBand
+        values: visible ? section.inserts.panelMeterValues : ({})
+        ink: Theme.textSecondary
+    }
     Flow {
         id: grid
         objectName: "sectionBody_" + section.modelData.name

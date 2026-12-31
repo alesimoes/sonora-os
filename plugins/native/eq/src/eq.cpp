@@ -63,6 +63,7 @@ protected:
             for (auto& s : ch) s.reset();
         }
         for (auto& r : region_) r.reset();
+        for (auto& l : level_) l.reset();
         phase_ = 0;
         for (int b = 0; b < kGainBands; ++b) {
             det_[b].reset();
@@ -75,11 +76,17 @@ protected:
     }
 
     void on_publish(Telemetry& t) noexcept override {
+        const double seconds = since_publish_ / sample_rate();
+        since_publish_ = 0;
         for (int b = 0; b < kGainBands; ++b) {
+            const auto slot = static_cast<std::uint32_t>(b);
+            if (!metered_[b]) level_[b].reset();
+            level_published_[b] = level_published_[b] || metered_[b];
+            if (level_published_[b]) t.meter(kLevelMeterSlot + slot, static_cast<float>(level_[b].read(seconds)));
             // A meter once written stays declared to the reader, so a band
             // that stops being dynamic keeps publishing, at 0.
             published_[b] = published_[b] || dyn_[b];
-            if (published_[b]) t.meter(kDynMeterSlot + static_cast<std::uint32_t>(b), static_cast<float>(delta_[b]));
+            if (published_[b]) t.meter(kDynMeterSlot + slot, static_cast<float>(delta_[b]));
         }
     }
 
@@ -108,6 +115,10 @@ protected:
 
     void render(const float* const* in, float* const* out, const float* const*, std::uint32_t,
                 std::uint32_t frames) noexcept override {
+        // An editor on screen asks for the spectrum: it also sees every band's
+        // level, so a threshold can be set before the band has a range.
+        watched_ = telemetry().spectrum_wanted();
+        since_publish_ += frames;
         std::uint32_t pos = 0;
         while (pos < frames) {
             // Whole control periods; while a band is dynamic they run on
@@ -166,11 +177,18 @@ private:
         det_[b].set_times(smoother(band_ext(b, kBandAttack)).current(), smoother(band_ext(b, kBandRelease)).current(),
                           sample_rate() / kControl);
     }
-    // The band's region filter, running only while somebody hears it.
-    void retune_region(int g, bool wanted, Region region, double f, double q, bool moving, std::uint32_t ramp) noexcept {
-        if (wanted && !region_on_[g]) region_[g].reset();
-        if (wanted && (moving || !region_on_[g] || ramp == 0)) region_[g].tune(region, f, q, irate_, region_on_[g] ? ramp : 0);
+    // The band's region filter, running only while somebody hears it (`heard`:
+    // a detector or Listen, whose signal reaches the output) or an editor
+    // shows its level (`shown`). It starts from rest when it is first heard,
+    // shown before or not: an open editor never changes the sound.
+    void retune_region(int g, bool heard, bool shown, Region region, double f, double q, bool moving,
+                       std::uint32_t ramp) noexcept {
+        const bool wanted = heard || shown;
+        const bool fresh = heard ? !region_heard_[g] : !region_on_[g];
+        if (wanted && fresh) region_[g].reset();
+        if (wanted && (moving || fresh || ramp == 0)) region_[g].tune(region, f, q, irate_, fresh ? 0 : ramp);
         region_on_[g] = wanted;
+        region_heard_[g] = heard;
     }
     bool step_listen(int g, std::uint32_t m, bool jump) noexcept {
         ParamSmoother& s = smoother(listen_index(g));
@@ -195,7 +213,7 @@ private:
             const double f = jump ? fs.current() : fs.advance(m);
             w_from_[g] = smoother(on_idx).current();
             w_to_[g] = jump ? w_from_[g] : smoother(on_idx).advance(m);
-            retune_region(g, step_listen(g, m, jump), g == 0 ? Region::Low : Region::High, f, 0.0, moving, ramp);
+            retune_region(g, step_listen(g, m, jump), false, g == 0 ? Region::Low : Region::High, f, 0.0, moving, ramp);
             if (!(dirty_[g] || moving)) continue;
             dirty_[g] = fs.moving();
             dsp::FilterSpec secs[5];
@@ -240,8 +258,8 @@ private:
         }
 
         // A notch has no gain to move.
-        const bool dyn = type_[b] != kTypeNotch && (range_[b] != 0.0 || range_moving) &&
-                         (on > 0.0 || smoother(id.on).moving());
+        const bool can_move = type_[b] != kTypeNotch && (on > 0.0 || smoother(id.on).moving());
+        const bool dyn = can_move && (range_[b] != 0.0 || range_moving);
         if (dyn && !dyn_[b]) det_[b].reset();
         if (!dyn && delta_[b] != 0.0) {
             delta_[b] = 0.0;
@@ -251,7 +269,8 @@ private:
 
         const std::uint32_t ramp = jump ? 0 : m * factor_;
         const bool listened = step_listen(g, m, jump);
-        retune_region(g, dyn || listened, region_of(type_[b]), fr, q, moving || dirty_[g], ramp);
+        metered_[b] = dyn || (can_move && watched_);
+        retune_region(g, dyn || listened, metered_[b], region_of(type_[b]), fr, q, moving || dirty_[g], ramp);
 
         if (!(dirty_[g] || moving || delta_moved_[b])) return;
         // The detector speaks once a control period, at its start: its step is
@@ -350,7 +369,10 @@ private:
             Placed p;
             take_placed(g, v, chs, n, p);
             const double env2 = region_[g].run(p.x0, p.x1, n);
-            if (g >= kFirstGainBand && dyn_[g - kFirstGainBand]) det_[g - kFirstGainBand].hear(env2);
+            if (g >= kFirstGainBand) {
+                level_[g - kFirstGainBand].hear(env2);
+                if (dyn_[g - kFirstGainBand]) det_[g - kFirstGainBand].hear(env2);
+            }
             if (!(listen_from_[g] > 0.0 || listen_to_[g] > 0.0)) continue;
             if (!listened) {
                 std::fill(solo, solo + n, 0.0);
@@ -493,7 +515,12 @@ private:
     bool published_[kGainBands] = {};
     BandDetector det_[kGainBands];
     RegionFilter region_[kGroups];
-    bool region_on_[kGroups] = {};
+    bool region_on_[kGroups] = {}, region_heard_[kGroups] = {};
+    // What the editor is told of each band's region.
+    LevelMeter level_[kGainBands];
+    bool metered_[kGainBands] = {}, level_published_[kGainBands] = {};
+    bool watched_ = false;
+    std::uint32_t since_publish_ = 0;  // base samples
     double listen_from_[kGroups] = {}, listen_to_[kGroups] = {};
     bool any_dyn_ = false, any_region_ = false;
     std::uint32_t phase_ = 0;  // base samples into the detectors' control period

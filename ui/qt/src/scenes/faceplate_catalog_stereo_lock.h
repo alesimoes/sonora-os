@@ -65,7 +65,7 @@ inline api::PluginInfo stereo_lock() {
     params.push_back(choice("law", "Law", {"Old", "Proportional"}, ""));
     params.insert(params.begin(), toggle("bypass", "Bypass", 0.0f, ""));
     api::PluginInfo info = entry("stereo_lock", "AS Stereo Lock", std::move(params), false);
-    // Four curves, six points a series (stereo_lock_layout.h); the region holds 8 meters at most.
+    // Four curves, six points a series (stereo_lock_layout.h); the region holds 16 meters at most.
     info.meters.clear();
     for (int w = 0; w < kStereoLockCurves; ++w) {
         api::PluginCurveInfo c;

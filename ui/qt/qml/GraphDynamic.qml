@@ -3,7 +3,8 @@
 // How far a dynamic band stands from its set gain now, on
 // FrequencyResponseView: a stem from the node to where the gain is, a cap
 // there and the number beside it. The view places it and shows it only for a
-// band with a reading; 0.0 dB means dynamic and not moving.
+// band with a reading; 0.0 dB means dynamic and not moving. The number is red
+// while the band's level is past its threshold.
 import QtQuick
 import Sonora
 
@@ -14,6 +15,7 @@ Item {
     property real nodeX: 0
     property real setY: 0              // the band's node
     property real nowY: 0              // where its gain stands now
+    property bool over: false          // its level is past its threshold
     property real rightEdge: 0         // the number flips left of the node at it
 
     Rectangle {
@@ -36,7 +38,7 @@ Item {
         x: moved.nodeX + 12 + width > moved.rightEdge ? moved.nodeX - 12 - width : moved.nodeX + 12
         y: moved.nowY - height / 2
         text: moved.reading !== undefined && moved.reading.valid === true ? moved.reading.text : ""
-        color: Theme.graphText
+        color: moved.over ? Theme.alarm : Theme.graphText
         style: Text.Outline
         styleColor: Theme.graphWell
         font { family: Theme.fontFamily; pixelSize: 10; weight: Font.DemiBold; features: { "tnum": 1 } }

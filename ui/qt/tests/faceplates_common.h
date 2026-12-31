@@ -92,6 +92,8 @@ int retired_not_listed();
 int panel();
 int band_strip();
 int words_clear();
+// faceplates_dynamics.cpp
+int band_dynamics();
 // faceplates_units.cpp
 int echo_panel();
 int tape_panel();

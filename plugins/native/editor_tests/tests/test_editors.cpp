@@ -309,6 +309,74 @@ void eq_dynamic_meter() {
     CHECK(r.read(s) && s.meters[5] == 0.0f);
 }
 
+// The level a band's threshold is compared with: a known sine reads as itself,
+// and the gain starts to move where that level comes within the 6 dB knee.
+void eq_level_meter() {
+    constexpr std::uint32_t kLevel = 8 + 3, kMoved = 2 + 3;  // bell 2, at 1 kHz
+    plugin::TelemetrySnapshot s;
+    Rig r(make_eq());
+    r.run(4, -24.0);
+    CHECK(r.read(s) && (s.meter_mask >> 8) == 0);  // nobody looks and no band is dynamic
+    // An editor is open: every band's level, with no range set.
+    r.base->telemetry().set_spectrum_wanted(true);
+    r.run(200, -24.0);
+    CHECK(r.read(s) && (s.meter_mask >> 8) == 0x3Fu && (s.meter_mask & 0xFCu) == 0);
+    CHECK(std::fabs(s.meters[kLevel] + 24.0f) < 0.1f);
+    CHECK(s.meters[8] < -40.0f);  // the low shelf at 100 Hz hears little of it
+    // A hit the editor did not read in time is still there, then falls.
+    r.run(1, -200.0);
+    CHECK(r.read(s) && s.meters[kLevel] > -24.7f);
+    r.run(200, -200.0);
+    CHECK(r.read(s) && s.meters[kLevel] < -80.0f);
+
+    // Closed again: a dynamic band says its level all the same.
+    r.base->telemetry().set_spectrum_wanted(false);
+    constexpr float kThreshold = -30.0f, kRange = -9.0f;
+    r.set(eq::band_ext(3, eq::kBandThreshold), kThreshold);
+    r.set(eq::band_ext(3, eq::kBandRange), kRange);
+    for (const double db : {-40.0, -33.5, -31.0, -30.0, -28.0, -25.0, -10.0}) {
+        r.run(600, db);
+        CHECK(r.read(s));
+        CHECK(std::fabs(s.meters[kLevel] - float(db)) < 0.1f);
+        const double over = db - kThreshold;
+        const double by = over <= -3.0 ? 0.0 : over < 3.0 ? (over + 3.0) * (over + 3.0) / 12.0 : over;
+        const double want = -std::fmin(by, 9.0);
+        if (std::fabs(s.meters[kMoved] - want) > 0.1) {
+            std::fprintf(stderr, "eq level %.1f: moved %.2f, want %.2f\n", db, double(s.meters[kMoved]), want);
+            ++failures;
+        }
+        if (over < -3.0) CHECK(s.meters[kMoved] == 0.0f);
+    }
+}
+
+// An open editor is not heard: the same samples with the levels metered or
+// not, a band turned dynamic on the way.
+void eq_level_meter_is_silent() {
+    Rig a(make_eq()), b(make_eq());
+    b.base->telemetry().set_spectrum_wanted(true);
+    float in[2][kBlock], oa[2][kBlock], ob[2][kBlock];
+    const float* ins[2] = {in[0], in[1]};
+    float* outa[2] = {oa[0], oa[1]};
+    float* outb[2] = {ob[0], ob[1]};
+    double phase = 0.0, worst = 0.0;
+    for (int n = 0; n < 120; ++n) {
+        if (n == 40) {
+            a.set(eq::band_ext(3, eq::kBandRange), -12.0f);
+            b.set(eq::band_ext(3, eq::kBandRange), -12.0f);
+        }
+        for (std::uint32_t i = 0; i < kBlock; ++i) {
+            in[0][i] = in[1][i] = static_cast<float>(0.4 * std::sin(phase));
+            phase += 2.0 * 3.14159265358979323846 * 900.0 / kRate;
+        }
+        AudioBuffers ia{ins, outa, nullptr, 2, 0, kBlock}, ib{ins, outb, nullptr, 2, 0, kBlock};
+        a.p->process(ia, nullptr, 0, Transport{});
+        b.p->process(ib, nullptr, 0, Transport{});
+        for (int c = 0; c < 2; ++c)
+            for (std::uint32_t i = 0; i < kBlock; ++i) worst = std::fmax(worst, std::fabs(double(oa[c][i]) - ob[c][i]));
+    }
+    CHECK(worst == 0.0);
+}
+
 // The EQs feed the spectrum rings only while an editor asks, and a ring
 // holds what went in and what came out.
 void spectrum_tap(std::unique_ptr<Processor> proc, const char* who) {
@@ -470,6 +538,8 @@ int main() {
     more_dynamics();
     eq_curve();
     eq_dynamic_meter();
+    eq_level_meter();
+    eq_level_meter_is_silent();
     spectrum_tap(make_eq(), "eq");
     spectrum_tap(make_passiveeq(), "passiveeq");
     single_writer();

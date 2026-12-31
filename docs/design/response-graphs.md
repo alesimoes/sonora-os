@@ -125,8 +125,15 @@ gain and 20 px below a node with negative gain, so it never covers the curve.
 A band whose dynamic range is not 0 draws, under its node, a 3 px stem in its
 band colour from the set gain to where the gain stands now, a 12 px cap there
 and the number ("-3.2 dB"; "0.0 dB" while it is not moving). The band's section
-heading in the panel says the same number. Range 0, a bypassed band or a stale
-frame draw nothing.
+heading in the panel says the same number, which is red while the band's level is
+past its threshold. Range 0, a bypassed band or a stale frame draw nothing.
+
+`BandDynamicsView.qml` stands on the band's own controls, on the faceplate's band
+strip and in the plain panel: LEVEL, the sound the threshold is compared with,
+with the threshold marked and what passes it in red, and MOVES, how far the gain
+has gone of the range. The level shows with Range at 0 too, and the second bar
+then says "Range 0: does nothing". Each tab of the strip has a red line as long
+as the share of its range the band is using.
 
 ## 4. TransferCurveView  (212 x 200 at 1x)
 

@@ -79,13 +79,14 @@ void round_trip() {
     b->begin_write();
     b->set_meter(0, -6.5f);
     b->set_meter(7, 0.25f);
+    b->set_meter(15, -3.5f);  // the last slot (version 4)
     b->set_curve(1, curve, kMaxCurvePoints);
     b->end_write();
     CHECK(b->read(s));
     // Version 2: one meter frame plus one curve publication.
     CHECK(s.sequence == 2);
-    CHECK(s.meter_mask == ((1u << 0) | (1u << 7)));
-    CHECK(s.meters[0] == -6.5f && s.meters[7] == 0.25f);
+    CHECK(s.meter_mask == ((1u << 0) | (1u << 7) | (1u << 15)));
+    CHECK(s.meters[0] == -6.5f && s.meters[7] == 0.25f && s.meters[15] == -3.5f);
     CHECK(s.curve_points[0] == 0 && s.curve_points[1] == kMaxCurvePoints);
     CHECK(s.curves[1][127] == 63.5f);
     // A slot or curve past the end is ignored, never written.
@@ -96,7 +97,7 @@ void round_trip() {
     b->end_write();
     CHECK(b->read(s) && s.sequence == 4 && s.curve_points[0] == kMaxCurvePoints);
     // Layout version 3 (ADR-0352): four curves, each with its own length.
-    CHECK(kTelemetryVersion == 3 && kMaxTelemetryCurves == 4);
+    CHECK(kTelemetryVersion == 4 && kMaxTelemetryMeters == 16 && kMaxTelemetryCurves == 4);
     float side[24], target[24];
     for (int i = 0; i < 24; ++i) {
         side[i] = float(i) * 0.25f;

@@ -11,6 +11,7 @@
 #include "sonora/dsp/math.h"
 #include "sonora/native/eq.h"
 #include "sonora/native/ui_hints.h"
+#include "sonora/plugin/telemetry.h"
 
 namespace sonora::native::eqdsp {
 
@@ -21,8 +22,11 @@ const UiHints* ui_hints() noexcept;
 constexpr int kBands = 8;
 constexpr int kFirstGainBand = 2;
 
-// Meter slots: the levels, then one per gain band.
+// Meter slots: the levels, then per gain band how far it has moved and, after
+// those, the level its threshold is compared with. Append-only.
 constexpr std::uint32_t kMeterIn = 0, kMeterOut = 1, kDynMeterSlot = 2;
+constexpr std::uint32_t kLevelMeterSlot = kDynMeterSlot + eq::kGainBands;
+static_assert(kLevelMeterSlot + eq::kGainBands <= plugin::kMaxTelemetryMeters);
 
 struct GainBand {
     std::uint32_t on, freq, gain, q;

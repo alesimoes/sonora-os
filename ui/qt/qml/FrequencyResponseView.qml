@@ -177,6 +177,9 @@ Item {
             objectName: "graphDyn_" + modelData.number
             reading: view.meterValues[modelData.dynMeter]
             visible: view.curve.length > 1 && !modelData.bypassed && reading !== undefined && reading.valid === true
+            readonly property var level: view.meterValues[modelData.levelMeter]
+            over: level !== undefined && level.valid === true && modelData.hasThreshold === true
+                  && level.value > modelData.threshold
             tint: view.bandColour(modelData.number)
             nodeX: view.xOf(view.shownHz(modelData))
             setY: view.yOf(view.shownDb(modelData))
