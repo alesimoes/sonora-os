@@ -3625,3 +3625,16 @@ Still open, by item (each names what is left; nothing below is ticked):
 - [ ] ui: frozen tracks refuse fade clearing, range Duplicate and Repeat too.
 - [ ] ui: rubber-band selection; clip gain, colour, rename and Repeat on several picked clips; Shuffle delete of several picks.
 - [ ] build: `tools/package.sh` ends with exit 2 when `dist` holds older packages (`dpkg-deb --info` globs them all); name the new version only.
+
+## Open after the owner build of 2026-12-31
+
+- [ ] AS Amp: redo the Capture, Glass, Tweed, Crown and Molten voices to the level of the new Bulwark (owner, 2026-12-29).
+- [ ] Bounce window: the owner sees Real time selected; the code defaults to Offline. Reproduce with a screenshot and fix.
+- [ ] Bounce: the app's bounce of uofend had 8 dB more at 43 Hz than a headless render of the same saved session. Find why.
+- [ ] AS Loudness Reference view: references of an unsaved new session live only in memory; Save Copy In does not copy them; analysis goes on if recording starts.
+- [ ] AS Loudness Reference view: RT audit, CPU measurement, and the owner's check against a hand-made chart.
+- [ ] AS EQ dynamics meters: contract review (meter limit 8 to 16, protocol 136) and RT audit; CPU with an open editor unmeasured.
+- [ ] AS EQ: split eq.cpp (over 500 lines); a shelf detector falls 6 dB/oct where ADR-0396 says 12.
+- [ ] AS Channel: VST3 sessions saved before the 0.05 to 1.2 s release read their normalized release differently.
+- [ ] Drum Trigger: the snare sample is still not chosen (the owner liked the kick).
+- [ ] Guitar tone: heads must reach the target of Flying Whales 2:37 to 2:48 and offer a clean option.
