@@ -285,6 +285,8 @@ inline constexpr const char* kAgentUiCommands[] = {
     // panel, whose Apply is the operator's.
     "edit.extend_next_clip_boundary", "edit.extend_prev_clip_boundary", "edit.extend_to_start",
     "edit.extend_to_end", "edit.toggle_snap", "zoom.preset", "clip.warp",
+    // The Reference view's measuring (ADR-0419), as the loudness monitor's.
+    "balance.analysis.reset", "balance.analysis.set",
 };
 // Catalogue ids the interface runs on the document at its insert cursor:
 // relayed, they would edit the live session outside the job's undo step and

@@ -19,6 +19,7 @@
 #include <string>
 #include <vector>
 
+#include "sonora/api/balance_analysis.h"
 #include "sonora/api/engine_settings.h"
 #include "sonora/api/meter_channel.h"
 #include "sonora/api/plugin_band_layout.h"
@@ -502,7 +503,12 @@ namespace sonora::api {
 //   (ADR-0398).
 // 134 (ADR-0418): operation SetMarkerRange, a marker's start and length in
 //   one step, which an older op codec refuses as an unknown kind.
-constexpr uint32_t kProtocolVersion = 134;
+// 135 (ADR-0419, AS Loudness' Reference view): commands balance.analysis.set
+//   and balance.analysis.reset, and BalanceSpectra (wire type 13,
+//   api/balance_analysis.h), which an older client would refuse as an unknown
+//   message. A peer of another version is refused at Hello. No state layout,
+//   session or window format change.
+constexpr uint32_t kProtocolVersion = 135;
 
 // ADR-0279: an interface offers Combine to Stereo and Split to Mono only to
 // an engine announcing this.
@@ -1193,6 +1199,7 @@ struct Inbox {
     std::vector<PluginCatalog> catalogs;
     std::vector<PluginTelemetry> telemetry;
     std::vector<EngineSettingsReport> settings;   // protocol 71
+    std::vector<BalanceSpectra> balance;          // protocol 135
 
     void clear() {
         replies.clear();
@@ -1201,6 +1208,7 @@ struct Inbox {
         catalogs.clear();
         telemetry.clear();
         settings.clear();
+        balance.clear();
     }
 };
 

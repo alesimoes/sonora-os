@@ -89,6 +89,8 @@ inline constexpr Alias kCommandAliases[] = {
     // ADR-0380 U2: the view, window, tool and insert-cursor ids, relayed to
     // the interface by the one ui.command tool (kAgentUiCommands).
     {"automation.toggle_follows_edit", "ui.command"},
+    {"balance.analysis.reset", "ui.command"},
+    {"balance.analysis.set", "ui.command"},
     {"comp.toggle_lanes", "ui.command"},
     {"comp.toggle_quick_swipe", "ui.command"},
     {"edit.cursor_next_clip_boundary", "ui.command"},
@@ -214,7 +216,7 @@ inline constexpr const char* kHarmlessCommands[] = {
     "click.set_level", "click.toggle_mute", "click.set_output",
     "transport.play_half_speed", "transport.varispeed", "track.arm", "track.disarm",
     "track.toggle_arm", "track.arm_all", "meters.reset", "loudness.monitor.source",
-    "loudness.monitor.reset", "monitor.toggle_mute",
+    "loudness.monitor.reset", "balance.analysis.set", "balance.analysis.reset", "monitor.toggle_mute",
     "monitor.toggle_mono", "monitor.toggle_low_latency", "mix.bounce_cancel", "track.freeze",
     "track.process_selection", "track.unfreeze", "track.render_cancel", "track.disarm_all",
     "track.toggle_mute", "track.toggle_solo", "track.toggle_input_monitor",

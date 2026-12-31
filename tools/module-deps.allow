@@ -86,6 +86,10 @@ engine/control -> common/json
 engine/control -> common/model
 engine/control -> common/platform
 engine/control -> common/session_files
+# ADR-0419: the Reference view's curve maths, one definition for the live
+# spectra and the interface's references.
+engine/control -> common/spectral_match
+ui/qt -> common/spectral_match
 # ADR-0343: about.get answers from the single version source.
 engine/control -> common/version
 engine/control -> contracts/api

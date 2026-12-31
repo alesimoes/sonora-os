@@ -172,6 +172,12 @@ inline const std::vector<CommandSpec>& command_catalog() {
          "Choose the strip the loudness monitor watches", true},
         {"loudness.monitor.reset", CommandTarget::None,
          "Restart the loudness monitor's integrated, range and true-peak readings"},
+        // Protocol 135 (ADR-0419, api/balance_analysis.h): the Reference
+        // view's live spectra, "on" or "off"; and its averages' reset.
+        {"balance.analysis.set", CommandTarget::None,
+         "Measure the mix's average spectrum for the loudness monitor's Reference view", true},
+        {"balance.analysis.reset", CommandTarget::None,
+         "Restart the Reference view's average of the mix"},
         // Protocol 133 (ADR-0394): what the operator hears, never what is
         // bounced or recorded. State in the TransportFlags; saved nowhere.
         {"monitor.toggle_mute", CommandTarget::None,

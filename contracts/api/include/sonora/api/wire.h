@@ -39,6 +39,7 @@ enum class Type : uint8_t {
     PluginTelemetry = 10,        // protocol 65
     EngineSettingsSet = 11,      // protocol 71
     EngineSettingsReport = 12,   // protocol 71
+    BalanceSpectra = 13,         // protocol 135
 };
 
 // A message's text fields; a session snapshot gets the larger cap.
@@ -113,6 +114,12 @@ void encode(const EngineSettingsSet& m, std::string& out);
 void encode(const EngineSettingsReport& m, std::string& out);
 bool decode(std::string_view bytes, EngineSettingsSet& out, std::string& error);
 bool decode(std::string_view bytes, EngineSettingsReport& out, std::string& error);
+
+// Protocol 135 (balance_analysis_wire.cpp). Both refuse more sources than
+// kMaxBalanceSources and a power that is negative or not finite; the decoder
+// also refuses a state or a source kind this version does not know.
+bool encode(const BalanceSpectra& m, std::string& out, std::string& error);
+bool decode(std::string_view bytes, BalanceSpectra& out, std::string& error);
 
 // A client's half: whatever the engine sends to a client (a reply, an
 // event, a model update, a catalog), decoded and appended to the inbox.
