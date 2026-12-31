@@ -38,12 +38,18 @@ jobs:
       - name: Install Inno Setup 6.4.3 (pinned)
         shell: powershell
         run: |
-          choco install innosetup --version=6.4.3 --no-progress -y --allow-downgrade
-          if ($LASTEXITCODE -ne 0) {
-            Write-Host "::error::choco could not install Inno Setup 6.4.3 (exit $LASTEXITCODE); the setup cannot be built without ISCC.exe"
-            exit 1
+          # Chocolatey dropped 6.4.3: take the author's own release, by checksum.
+          $exe = Join-Path $env:RUNNER_TEMP 'innosetup-6.4.3.exe'
+          Invoke-WebRequest -UseBasicParsing -OutFile $exe https://github.com/jrsoftware/issrc/releases/download/is-6_4_3/innosetup-6.4.3.exe
+          $hash = (Get-FileHash -Algorithm SHA256 $exe).Hash
+          if ($hash -ne 'f3c42116542c4cc57263c5ba6c4feabfc49fe771f2f98a79d2f7628b8762723b') {
+            Write-Host "::error::Inno Setup 6.4.3 checksum mismatch: $hash"; exit 1
           }
-          $iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
+          # Its own folder, so the image's newer Inno Setup is not the one used.
+          $dir = Join-Path $env:RUNNER_TEMP 'inno643'
+          $p = Start-Process -Wait -PassThru $exe -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/CURRENTUSER',"/DIR=$dir"
+          if ($p.ExitCode -ne 0) { Write-Host "::error::Inno Setup 6.4.3 install failed (exit $($p.ExitCode))"; exit 1 }
+          $iscc = Join-Path $dir 'ISCC.exe'
           if (-not (Test-Path $iscc)) { Write-Host "::error::ISCC.exe not found at $iscc after the install"; exit 1 }
           "SONORA_ISCC=$iscc" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
 
