@@ -72,7 +72,7 @@ const ParamInfo kParams[kParamCount] = {
     // 100:1 is the limiter end, drawn as infinity.
     {"comp_ratio", "Ratio", Unit::Ratio, Taper::Log, 1.0f, 100.0f, 2.0f, 20.0f, true, false, false, "%.1f:1", nullptr, 0},
     db("comp_threshold", "Compressor threshold", -40.0f, 0.0f, 0.0f),
-    seconds("comp_release", "Compressor release", Taper::Log, 0.1f, 4.0f, 0.4f),
+    seconds("comp_release", "Compressor release", Taper::Log, 0.05f, 1.2f, 0.4f),
     section("comp_fast", "Compressor fast attack", 0.0f),
     section("comp_soft", "Knee", 1.0f, kKnees),
     section("comp_lin_release", "Release law", 0.0f, kLaws),
@@ -82,7 +82,7 @@ const ParamInfo kParams[kParamCount] = {
     section("gate_in", "Gate in", 0.0f),
     db("gate_threshold", "Gate threshold", -60.0f, 0.0f, -40.0f),
     db("gate_range", "Range", 0.0f, 40.0f, 40.0f),
-    seconds("gate_release", "Gate release", Taper::Log, 0.1f, 4.0f, 0.4f),
+    seconds("gate_release", "Gate release", Taper::Log, 0.05f, 1.2f, 0.4f),
     route("gate_mode", "Gate mode", 1.0f, kGateModes, 2),
     section("gate_fast", "Gate fast attack", 0.0f),
     seconds("gate_hold", "Hold", Taper::Linear, 0.0f, 2.0f, 0.02f),

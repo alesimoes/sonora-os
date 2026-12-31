@@ -59,10 +59,12 @@ in an offline render (ADR-0389 section 6).
 Compressor and gate read one key; their gains multiply; the mix blends the
 compressor alone. Peak detection; knee 10 dB soft or hard; ratio to 100:1,
 taken as infinite at the top. Attack is a 63 % time of 30 ms, or 3 ms (the
-design's "per 20 dB" is read as this, the project's convention). Release is
-exponential (63 %) or linear at 20 dB per release time. Gate: 2:1 expander with
-a 6 dB knee, or a gate with hysteresis and hold on a 10 ms envelope; attack
-1.5 ms or 0.1 ms; range 0 to 40 dB. No make-up beyond the knob and no
+design's "per 20 dB" is read as this, the project's convention). Release, for
+compressor and gate, is 0.05 to 1.2 s, default 0.4 s. Exponential release
+recovers 90 % in that time (tau = t / ln 10); the compressor's linear law is
+20 dB per release time. Gate: 2:1 expander with a 6 dB knee, or a gate with
+hysteresis and hold on a 10 ms envelope; attack 1.5 ms or 0.1 ms; range 0 to
+40 dB. No make-up beyond the knob and no
 saturation: the strip is linear apart from the gain it applies.
 
 **5. Switching.** Order, filter feed, EQ type, bell/shelf, polarity, gate mode,
@@ -88,6 +90,13 @@ their own, "Modern faces" on the same bar, remembered by the machine; it colours
 AS Channel, AS Console EQ and the strips' curves. A filter at the end of its
 travel reads "off" in the faceplate, the generic panel and as a typed value.
 Plugin-parameter automation has no lane view, so it shows no value there.
+
+**Amendment 1 (owner, 2026-12-31): shorter release.** The travel was 0.1 to 4 s
+and the exponential time was the 63 % constant, so 4 s took about 9 s to recover
+90 %. Ids and state version are unchanged. State and LV2 values are seconds:
+above 1.2 s they clamp, and an exponential release stored below it now runs
+ln 10 = 2.3 times faster, factory presets included. A VST3 host's normalised
+values (ADR-0012 section 5.2) are read on the new travel (0.05 + 1.15 n).
 
 ## 8. Open
 

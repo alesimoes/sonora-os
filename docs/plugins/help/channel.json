@@ -237,9 +237,9 @@
     {
       "key": "comp_release",
       "label": "Release",
-      "range": "0.1 to 4 s",
+      "range": "0.05 to 1.2 s",
       "default": "0.4 s",
-      "what": "How fast the compressor lets go.",
+      "what": "How fast the compressor lets go: the time to recover 90 %.",
       "tips": ""
     },
     {
@@ -317,9 +317,9 @@
     {
       "key": "gate_release",
       "label": "Gate release",
-      "range": "0.1 to 4 s",
+      "range": "0.05 to 1.2 s",
       "default": "0.4 s",
-      "what": "How fast it closes.",
+      "what": "How fast it closes: the time to 90 % shut.",
       "tips": ""
     },
     {

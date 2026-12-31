@@ -15,7 +15,7 @@ constexpr double kFollowerFallS = 0.010;
 
 void ReductionSmoother::set(double attack_s, double release_s, bool linear, double sample_rate) noexcept {
     attack_ = dsp::time_constant_coeff(attack_s, sample_rate);
-    release_ = dsp::time_constant_coeff(release_s, sample_rate);
+    release_ = dsp::time_constant_coeff(release_s / kReleaseTausTo90, sample_rate);
     step_ = kLinearReleaseDb / (release_s * sample_rate);
     linear_ = linear;
 }
@@ -50,7 +50,7 @@ void DynamicsSection::set_comp_times(bool fast, double release_s, bool linear) n
 
 void DynamicsSection::set_gate_times(bool fast, double release_s) noexcept {
     // Attenuation rising is the gate closing: the release time comes first.
-    for (auto& g : gate_) g.set_times(release_s, fast ? kGateAttackFastS : kGateAttackSlowS, rate_);
+    for (auto& g : gate_) g.set_times(release_s / kReleaseTausTo90, fast ? kGateAttackFastS : kGateAttackSlowS, rate_);
 }
 
 double DynamicsSection::gate_target(const DynamicsSettings& s, std::uint32_t c, double x) noexcept {
