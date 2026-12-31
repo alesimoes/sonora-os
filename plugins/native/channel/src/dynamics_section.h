@@ -17,6 +17,9 @@ constexpr double kSoftKneeDb = 10.0;
 constexpr double kAttackSlowS = 0.030, kAttackFastS = 0.003;
 constexpr double kGateAttackSlowS = 0.0015, kGateAttackFastS = 0.0001;
 constexpr double kExpandRatio = 2.0, kExpandKneeDb = 6.0;
+// The exponential release time is the time to recover 90 % (ADR-0406 section 4):
+// tau = t / ln 10. A 63 % time constant took 2.3 times the knob to be heard as done.
+constexpr double kReleaseTausTo90 = 2.302585092994046;  // ln 10
 // The linear release law falls this far in one release time.
 constexpr double kLinearReleaseDb = 20.0;
 constexpr double kLimiterRatio = 99.9;  // from here up the ratio is infinite

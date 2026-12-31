@@ -4,8 +4,10 @@
 // release times, gate range, hysteresis and hold, link and external key.
 // Square waves hold |x| constant, so the static law and the times are exact.
 #include <cmath>
+#include <string>
 
 #include "fixture.h"
+#include "sonora/native/state.h"
 
 namespace ch_test {
 
@@ -75,10 +77,11 @@ void compressor_times() {
         const Step r = step(with(comp(-30.0f, 4.0f), {{kCompFast, fast}}), -60.0, -10.0);
         EXPECT_TIME(r.seconds_to(Step::kUp, up, true), fast > 0.5f ? 0.003 : 0.030);
     }
-    for (const float release : {0.2f, 0.8f}) {
+    for (const float release : {0.05f, 0.2f, 0.8f, 1.2f}) {
         const Settings s = with(comp(-30.0f, 4.0f), {{kCompFast, 1.0f}, {kCompRelease, release}});
         const Step log = step(s, -60.0, -10.0);
-        EXPECT_TIME(log.seconds_to(Step::kDown, full * std::exp(-1.0), false), release);
+        // Log: the release time is the time to recover 90 %.
+        EXPECT_TIME(log.seconds_to(Step::kDown, full * 0.1, false), release);
         // Linear: 20 dB per release time, so half of the 15 dB in 0.375 of it.
         const Step lin = step(with(s, {{kCompLinRelease, 1.0f}}), -60.0, -10.0);
         EXPECT_TIME(lin.seconds_to(Step::kDown, full / 2.0, false), release * 7.5 / 20.0);
@@ -121,14 +124,32 @@ void gate_hysteresis_and_hold() {
 }
 
 void gate_times() {
-    for (const float release : {0.2f, 1.0f}) {
+    for (const float release : {0.05f, 0.2f, 1.2f}) {
         // Expander: the release runs on the instantaneous level, no envelope.
         const Step r = step(with(gate(-30.0f, 1.0f), {{kGateRelease, release}}), -50.0, -10.0);
-        EXPECT_TIME(r.seconds_to(Step::kDown, 20.0 * (1.0 - std::exp(-1.0)), true), release);
+        // 90 % of the way shut.
+        EXPECT_TIME(r.seconds_to(Step::kDown, 20.0 * 0.9, true), release);
     }
     for (const float fast : {0.0f, 1.0f}) {
         const Step r = step(with(gate(-30.0f, 1.0f), {{kGateFast, fast}}), -50.0, -10.0);
         EXPECT_TIME(r.seconds_to(Step::kUp, 20.0 * std::exp(-1.0), false), fast > 0.5f ? 0.0001 : 0.0015);
+    }
+}
+
+// Sessions saved when the travel was 0.1 to 4 s hold seconds: they clamp.
+void release_travel() {
+    auto p = make({});
+    std::string err;
+    CHECK(load_state(*p,
+                     "{\"processor\": \"org.sonora.channel\", \"state_version\": 1, "
+                     "\"params\": {\"comp_release\": 4.0, \"gate_release\": 2.5}}",
+                     err));
+    CHECK(p->param(kCompRelease) == 1.2f && p->param(kGateRelease) == 1.2f, "old long releases: %.3f %.3f",
+          p->param(kCompRelease), p->param(kGateRelease));
+    for (const std::uint32_t id : {static_cast<std::uint32_t>(kCompRelease), static_cast<std::uint32_t>(kGateRelease)}) {
+        const auto& info = p->descriptor().params[id];
+        CHECK(info.min == 0.05f && info.max == 1.2f && info.def == 0.4f, "%s travel %.2f..%.2f, default %.2f",
+              info.id, info.min, info.max, info.def);
     }
 }
 
@@ -165,6 +186,7 @@ void dynamics_tests() {
     gate_law();
     gate_hysteresis_and_hold();
     gate_times();
+    release_travel();
     link_and_external_key();
 }
 
