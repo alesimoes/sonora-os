@@ -188,6 +188,7 @@ Rectangle {
                 id: dismiss
                 objectName: "trackListDismiss"
                 anchors { right: parent.right; rightMargin: Theme.space2; verticalCenter: parent.verticalCenter }
+                primary: true
                 text: "OK"; implicitWidth: 30; implicitHeight: 20; fontPx: Theme.textSmall
                 onClicked: win.views.dismissNotice()
             }

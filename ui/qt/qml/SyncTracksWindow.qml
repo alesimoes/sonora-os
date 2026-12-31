@@ -259,6 +259,7 @@ Item {
                 objectName: "stDismiss"
                 anchors { right: parent.right; verticalCenter: parent.verticalCenter; rightMargin: Theme.space2 }
                 width: 60
+                primary: true
                 text: "OK"
                 onClicked: win.st.dismissNotice()
             }
@@ -343,6 +344,7 @@ Item {
                 }
                 SButton {
                     objectName: "stAnalyse"
+                    primary: true
                     text: "Analyse"
                     visible: win.wiz.step === "setup"
                     active: true
@@ -351,6 +353,7 @@ Item {
                 }
                 SButton {
                     objectName: "stConfirmAnalyse"
+                    primary: true
                     text: "Confirm and analyse"
                     visible: win.wiz.step === "drums"
                     active: true
@@ -360,6 +363,7 @@ Item {
                 // Only here, in Review, and only with nothing in its way.
                 SButton {
                     objectName: "stApply"
+                    primary: true
                     text: "Apply"
                     visible: win.wiz.step === "review"
                     active: true

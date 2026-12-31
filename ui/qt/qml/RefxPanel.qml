@@ -84,6 +84,7 @@ Column {
         }
         SButton {
             objectName: "refxAnalyse"
+            primary: true
             text: "Analyse"
             implicitWidth: 92; implicitHeight: 28
             available: panel.refx.canAnalyse

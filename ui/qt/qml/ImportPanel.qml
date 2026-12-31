@@ -248,6 +248,7 @@ Item {
                 }
                 SButton {
                     objectName: "importGo"
+                    primary: true
                     text: "Import"
                     active: panel.model.selectedCount > 0 && !panel.model.busy
                     available: panel.model.selectedCount > 0 && !panel.model.busy

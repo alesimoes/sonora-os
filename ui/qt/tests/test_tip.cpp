@@ -130,6 +130,12 @@ int run() {
     floating->setProperty("shown", false);
     CHECK(floating->parentItem() == home && !floating->isVisible());
 
+    // A primary button is filled with the brand green.
+    QQuickItem* primary = named(root, QStringLiteral("button"));
+    primary->setProperty("primary", true);
+    CHECK(primary->property("color").value<QColor>() == QColor::fromRgb(0x5a, 0xd1, 0xa0));
+    primary->setProperty("primary", false);
+
     // The button hands its tip and its delay on, and reports the pointer.
     QQuickItem* button = named(root, QStringLiteral("button"));
     QQuickItem* tip = tip_of(button);

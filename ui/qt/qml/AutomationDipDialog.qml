@@ -183,6 +183,7 @@ Item {
                     }
                     SButton {
                         objectName: "dipApply"
+                        primary: true
                         text: "Apply"
                         implicitHeight: 24
                         enabled: dialog.canApply

@@ -299,6 +299,7 @@ Item {
                         objectName: "toneApply"
                         height: 32; width: 104
                         visible: !win.en.close
+                        primary: true
                         text: "Apply"
                         active: win.en.apply
                         available: win.en.apply
@@ -352,6 +353,7 @@ Item {
                         objectName: "toneNeuralApply"
                         height: 32; width: 104
                         visible: win.nv.state !== "applied"
+                        primary: true
                         text: "Apply"
                         active: win.nen.apply
                         available: win.nen.apply

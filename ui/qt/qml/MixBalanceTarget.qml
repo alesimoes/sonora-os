@@ -360,7 +360,7 @@ Column {
             }
             SButton {
                 objectName: "mixAnalyse"
-                width: 96; height: 32; text: "Analyse"
+                width: 96; height: 32; primary: true; text: "Analyse"
                 active: block.en.analyse
                 available: block.en.analyse
                 onClicked: if (available) block.mb.analyse()

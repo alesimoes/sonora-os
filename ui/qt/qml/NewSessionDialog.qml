@@ -205,6 +205,7 @@ Rectangle {
             }
             SButton {
                 objectName: "newSessionCreate"
+                primary: true
                 text: "Create"
                 implicitHeight: 24
                 active: true

@@ -110,6 +110,7 @@ Item {
                 }
                 SButton {
                     objectName: "sessionKeyOk"
+                    primary: true
                     text: "Apply"
                     implicitHeight: 24
                     onClicked: keyDialog.accept()

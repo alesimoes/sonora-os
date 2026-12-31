@@ -234,6 +234,7 @@ Rectangle {
             spacing: Theme.space1
             SButton {
                 objectName: "syncApply"
+                primary: true
                 text: "Apply"
                 implicitWidth: 76; implicitHeight: 24
                 available: win.sync.available && win.sync.edited

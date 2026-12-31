@@ -273,6 +273,7 @@ Rectangle {
                     }
                     SButton {
                         objectName: "prefAudioDeviceApply"
+                        primary: true
                         text: "Apply"; implicitWidth: 72; implicitHeight: 22
                         available: win.deviceValues !== null && win.deviceValues.canApply
                         onClicked: win.deviceValues.apply()

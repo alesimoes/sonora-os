@@ -502,6 +502,7 @@ Rectangle {
             }
             SButton {
                 objectName: "newTracksCreate"
+                primary: true
                 text: "Create"
                 implicitHeight: 28
                 available: dlg.problem.length === 0

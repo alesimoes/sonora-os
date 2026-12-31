@@ -166,6 +166,7 @@ Item {
                 objectName: "rootMapApply"
                 anchors { right: parent.right; verticalCenter: buttons.verticalCenter }
                 width: 128
+                primary: true
                 text: "Apply to Track"
                 active: win.v.canApply
                 available: win.v.canApply

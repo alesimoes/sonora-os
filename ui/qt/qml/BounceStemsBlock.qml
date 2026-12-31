@@ -68,6 +68,7 @@ Column {
     SButton {
         objectName: "stemsStart"
         visible: owner.legacyStems
+        primary: true
         text: "Export Stems"; implicitWidth: 120
         available: !owner.realTime && !owner.shell.bounceRunning
                    && (owner.stemsBy === "output" || owner.stemsChecked().length > 0)

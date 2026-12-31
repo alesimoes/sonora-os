@@ -132,6 +132,7 @@ Column {
             objectName: "vgSeatAnalyse"
             width: 104
             height: 32
+            primary: true
             text: "Analyse"
             active: tab.en.analyse
             available: tab.en.analyse

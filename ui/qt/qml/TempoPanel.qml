@@ -110,6 +110,7 @@ Item {
                 }
                 SButton {
                     objectName: "tempoOk"
+                    primary: true
                     text: "Apply"
                     implicitHeight: 24
                     onClicked: tempoDialog.accept()

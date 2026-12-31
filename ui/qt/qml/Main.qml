@@ -746,6 +746,7 @@ Rectangle {
                 spacing: Theme.space2
                 SButton {
                     objectName: "placeRecovered"
+                    primary: true
                     text: "Place on Timeline"
                     implicitHeight: 28
                     implicitWidth: 160
@@ -999,6 +1000,7 @@ Rectangle {
                 }
                 SButton {
                     objectName: "saveAsOk"
+                    primary: true
                     text: "Save"
                     implicitHeight: 24
                     active: true
@@ -1387,6 +1389,7 @@ Rectangle {
                 }
                 SButton {
                     objectName: "templateCreate"
+                    primary: true
                     text: "Create Session"
                     implicitHeight: 24
                     implicitWidth: 130
@@ -1985,6 +1988,7 @@ Rectangle {
                 }
                 SButton {
                     objectName: "repeatOk"
+                    primary: true
                     text: "OK"
                     implicitHeight: 24
                     active: true
@@ -2096,6 +2100,7 @@ Rectangle {
                 }
                 SButton {
                     objectName: "spotOk"
+                    primary: true
                     text: "OK"
                     implicitHeight: 24
                     active: true
@@ -2212,6 +2217,7 @@ Rectangle {
                 }
                 SButton {
                     objectName: "markerOk"
+                    primary: true
                     text: "OK"
                     implicitHeight: 24
                     active: true

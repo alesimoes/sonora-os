@@ -19,6 +19,10 @@ Rectangle {
     // Moves the label sideways, to make room for a mark beside it.
     property real labelOffset: 0
     property color activeColour: Theme.accent
+    // The one action a window or dialog is there for: filled green.
+    property bool primary: false
+    readonly property color primaryFill: area.containsMouse && available ? Qt.lighter(Theme.brand, 1.1)
+                                                                         : Theme.brand
     // A kind of thing the label names (a chip): the label and the border take
     // it. Transparent: the usual colours.
     property color kindColour: "transparent"
@@ -41,16 +45,17 @@ Rectangle {
     implicitWidth: Math.max(implicitHeight, label.implicitWidth + 2 * Theme.space2)
     implicitHeight: 24
     radius: Theme.radius
-    color: active ? activeColour
+    color: primary ? primaryFill
+                   : active ? activeColour
                   : recessed ? Theme.sunken
                   : (area.containsMouse && available ? Theme.hover : Theme.raised)
-    border.color: active ? Qt.darker(activeColour, 1.15) : kinded ? Qt.darker(kindColour, 1.6) : Theme.borderSubtle
+    border.color: primary ? Qt.darker(Theme.brand, 1.15) : active ? Qt.darker(activeColour, 1.15) : kinded ? Qt.darker(kindColour, 1.6) : Theme.borderSubtle
     border.width: 1
     opacity: available ? 1.0 : 0.45
 
     // Subtle depth: a hairline of light along the top edge.
     Rectangle {
-        visible: !b.active && !b.recessed
+        visible: !b.active && !b.primary && !b.recessed
         anchors { left: parent.left; right: parent.right; top: parent.top; margins: 1 }
         height: 1
         radius: b.radius
@@ -66,7 +71,7 @@ Rectangle {
         width: b.alignLeft ? Math.min(implicitWidth, b.width - 2 * Theme.space2) : implicitWidth
         elide: b.alignLeft ? b.elideMode : Text.ElideNone
         text: b.text
-        color: b.active ? Theme.textOnAccent : b.recessed ? Theme.textTertiary : b.kinded ? b.kindColour : Theme.text
+        color: b.active || b.primary ? Theme.textOnAccent : b.recessed ? Theme.textTertiary : b.kinded ? b.kindColour : Theme.text
         font { family: Theme.fontFamily; pixelSize: b.fontPx; weight: b.bold ? Font.DemiBold : Font.Normal }
     }
 

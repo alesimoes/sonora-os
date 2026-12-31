@@ -40,6 +40,7 @@ Rectangle {
             id: closeButton
             objectName: "editorStatusDismiss"
             visible: banner.held
+            primary: true
             text: "OK"
             implicitHeight: 20
             onClicked: banner.dismissed()

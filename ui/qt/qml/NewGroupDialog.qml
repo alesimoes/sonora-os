@@ -210,7 +210,7 @@ Item {
                 anchors.right: parent.right
                 spacing: Theme.space2
                 SButton { text: "Cancel"; implicitWidth: 80; onClicked: dialog.close() }
-                SButton { objectName: "newGroupOk"; text: "OK"; implicitWidth: 80; active: true; onClicked: dialog.apply() }
+                SButton { objectName: "newGroupOk"; primary: true; text: "OK"; implicitWidth: 80; active: true; onClicked: dialog.apply() }
             }
         }
     }

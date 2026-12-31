@@ -55,6 +55,7 @@ Column {
     Row {
         spacing: Theme.space2
         SButton {
+            primary: true
             objectName: "bounceStart"
             text: actions.owner.realTime ? "Bounce in real time" : "Bounce"
             implicitWidth: actions.owner.realTime ? 160 : 96

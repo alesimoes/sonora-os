@@ -194,6 +194,7 @@ Column {
         SButton {
             objectName: "masterAnalyse"
             width: 104; height: 32
+            primary: true
             text: "Analyse"
             active: block.en.analyse
             available: block.en.analyse

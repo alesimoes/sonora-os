@@ -484,6 +484,7 @@ Item {
                 }
                 SButton {
                     objectName: "foreignGo"
+                    primary: true
                     text: "Import"
                     active: panel.model.canImport && !panel.model.awaitingDecision
                     available: panel.model.canImport && !panel.model.awaitingDecision

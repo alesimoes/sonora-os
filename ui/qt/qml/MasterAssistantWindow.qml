@@ -300,6 +300,7 @@ Item {
                     objectName: "masterApply"
                     height: 32; width: 104
                     visible: !win.en.close
+                    primary: true
                     text: "Apply"
                     active: win.en.apply
                     available: win.en.apply
