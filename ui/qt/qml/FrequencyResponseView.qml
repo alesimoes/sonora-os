@@ -23,6 +23,7 @@ Item {
     property var nodes: []              // InsertModel::panelNodes
     property var spectrumPre: []
     property var spectrumPost: []
+    property var meterValues: ({})      // InsertModel::panelMeterValues
     property real dbRange: 18
     property int selected: 0            // band number, 0 none
     property bool readOnly: false
@@ -165,6 +166,23 @@ Item {
             fillToZero(pts, view.a(Theme.graphCurveSum, 0.10))
             ctx.lineWidth = 2; ctx.lineJoin = "round"; ctx.strokeStyle = Theme.graphCurveSum
             line(pts); ctx.stroke()
+        }
+    }
+
+    // Under the nodes: how far each dynamic band stands from its set gain now.
+    Repeater {
+        model: view.nodes
+        GraphDynamic {
+            required property var modelData
+            objectName: "graphDyn_" + modelData.number
+            reading: view.meterValues[modelData.dynMeter]
+            visible: view.curve.length > 1 && !modelData.bypassed && reading !== undefined && reading.valid === true
+            tint: view.bandColour(modelData.number)
+            nodeX: view.xOf(view.shownHz(modelData))
+            setY: view.yOf(view.shownDb(modelData))
+            nowY: view.yOf(view.shownDb(modelData)
+                          + (reading !== undefined && reading.valid === true ? reading.value : 0))
+            rightEdge: view.plotX + view.plotW
         }
     }
 

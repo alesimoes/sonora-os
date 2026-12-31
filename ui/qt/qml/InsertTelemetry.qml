@@ -94,6 +94,7 @@ Column {
             spectrumPre: telemetry.graph.spectrumPre !== undefined ? telemetry.graph.spectrumPre : []
             spectrumPost: telemetry.graph.spectrumPost !== undefined ? telemetry.graph.spectrumPost : []
             emptyText: telemetry.emptyReason
+            meterValues: telemetry.inserts !== null ? telemetry.inserts.panelMeterValues : ({})
             onNodeMoved: (n, hz, db) => telemetry.inserts.graphNodeMove(n, hz, db)
             onNodeReleased: telemetry.inserts.graphNodeEnd()
             onNodeWheel: (n, steps) => telemetry.inserts.graphNodeWheel(n, steps)
@@ -259,7 +260,9 @@ Column {
                      && modelData.id !== "ref_low" && modelData.id !== "ref_high"
                      && !(telemetry.graphKind === "transfer" && modelData.kind === "gain_reduction")
                      && !(telemetry.graphKind === "shape" && modelData.id === "phase")
-                     // How far an EQ's band has moved: only for the bands that do.
+                     // How far an EQ's band has moved: on its graph where one is
+                     // drawn, else a bar, and only for the bands that do.
+                     && !(telemetry.graphKind === "frequency" && telemetry.hasCurve && modelData.id.endsWith("_dyn"))
                      && (now.valid === true || !modelData.id.endsWith("_dyn"))
             height: visible ? implicitHeight : 0
             fraction: now.valid === true ? now.fraction : 0

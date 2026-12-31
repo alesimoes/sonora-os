@@ -27,6 +27,12 @@ Column {
     // section is folded or opened.
     readonly property bool collapsed: named && inserts !== null && inserts.layoutRevision >= 0
                                       && inserts.sectionCollapsed(modelData.name)
+    // The band of the response graph this group sets, when it is dynamic, and
+    // how far it stands from its set gain now: the number the graph shows.
+    readonly property var dynBand: named && inserts !== null
+                                   ? (inserts.panelNodes.find(n => n.name === modelData.name && n.dynMeter !== ""
+                                                                   && !n.bypassed) ?? null) : null
+    readonly property var dynNow: dynBand !== null ? inserts.panelMeterValues[dynBand.dynMeter] : undefined
     objectName: "section_" + modelData.name
     spacing: 0
 
@@ -50,12 +56,22 @@ Column {
         }
         Text {
             id: title
-            anchors { left: chevron.right; leftMargin: 2; right: folded.left; rightMargin: Theme.space1
+            anchors { left: chevron.right; leftMargin: 2; right: moved.left; rightMargin: Theme.space1
                       verticalCenter: parent.verticalCenter }
             elide: Text.ElideRight
             text: section.modelData.name.toUpperCase()
             color: headerArea.containsMouse || !section.collapsed ? Theme.text : Theme.textSecondary
             font { family: Theme.fontFamily; pixelSize: Theme.textCaption; weight: Font.Bold; letterSpacing: 0.6 }
+        }
+        Text {
+            id: moved
+            objectName: "sectionDynamic_" + section.modelData.name
+            anchors { right: folded.left; rightMargin: visible ? Theme.space1 : 0; verticalCenter: parent.verticalCenter }
+            width: visible ? implicitWidth : 0
+            visible: section.dynNow !== undefined && section.dynNow.valid === true
+            text: visible ? "NOW " + section.dynNow.text : ""
+            color: Theme.textSecondary
+            font { family: Theme.fontFamily; pixelSize: Theme.textCaption; weight: Font.DemiBold; features: { "tnum": 1 } }
         }
         Text {
             id: folded

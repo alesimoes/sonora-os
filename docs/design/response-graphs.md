@@ -120,6 +120,14 @@ drawn size - flagged for the lead).
 The node number (9 px bold, `graphText`) sits 12 px above a node with positive
 gain and 20 px below a node with negative gain, so it never covers the curve.
 
+### Dynamic bands
+
+A band whose dynamic range is not 0 draws, under its node, a 3 px stem in its
+band colour from the set gain to where the gain stands now, a 12 px cap there
+and the number ("-3.2 dB"; "0.0 dB" while it is not moving). The band's section
+heading in the panel says the same number. Range 0, a bypassed band or a stale
+frame draw nothing.
+
 ## 4. TransferCurveView  (212 x 200 at 1x)
 
 Data: 128 points of `ResponseModel::transfer()` over -60..0 dB; live input
