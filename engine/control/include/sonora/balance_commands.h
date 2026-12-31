@@ -9,8 +9,10 @@
 #include <cstdint>
 #include <memory>
 #include <string>
+#include <vector>
 
 #include "sonora/api/balance_analysis.h"
+#include "sonora/balance_sources.h"
 #include "sonora/model/model.h"
 
 namespace sonora {
@@ -22,8 +24,10 @@ class Transport;
 
 class BalanceService {
 public:
-    // `tap` and `transport` outlive it.
-    BalanceService(BalanceTap& tap, const Transport& transport, uint32_t sample_rate);
+    // `tap` and `transport` outlive it. `engine_tracks` and `engine_buses`:
+    // the session's capacities; with none, only the Master is measured.
+    BalanceService(BalanceTap& tap, const Transport& transport, uint32_t sample_rate,
+                   uint32_t engine_tracks = 0, uint32_t engine_buses = 0);
     ~BalanceService();
 
     // False, staying off, with `why`, at a rate the grid does not fit.
@@ -32,14 +36,15 @@ public:
     bool enabled() const { return enabled_; }
     void reset();
 
-    // The document as it is now: another session starts the averages again,
-    // a solo in it is said.
+    // The document as it is now: another session or another list of the
+    // Master's feeders starts the averages again, a solo in it is said.
     void follow(const model::Snapshot& doc);
     // Once a turn: true, with `out`, when a message is due.
     bool due(uint64_t now_ns, api::BalanceSpectra& out);
 
 private:
     api::BalanceState state() const;
+    void follow_sources(const model::Snapshot& doc);
 
     BalanceTap& tap_;
     const Transport& transport_;
@@ -50,6 +55,11 @@ private:
     bool sent_ = false;            // since the last "on"
     uint64_t sent_ns_ = 0;
     std::string session_id_;
+    const uint32_t engine_tracks_;
+    const uint32_t engine_buses_;
+    BalanceFeeders feeders_;       // the list last followed
+    uint32_t table_ = 0;           // its number at the tap; 0: none yet
+    bool unposted_ = false;        // the tap has not taken it yet
 };
 
 // `service` outlives the registry's handlers.

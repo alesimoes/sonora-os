@@ -231,7 +231,9 @@ EngineControlServer::EngineControlServer(Session& session, backend::AudioBackend
         session_.monitor_tap(), static_cast<uint32_t>(session_.tracks().size()),
         session_.max_buses());
     balance_ = std::make_unique<BalanceService>(session_.balance_tap(), session_.transport(),
-                                                session_.config().sample_rate);
+                                                session_.config().sample_rate,
+                                                static_cast<uint32_t>(session_.tracks().size()),
+                                                session_.max_buses());
     playback_->set_input_monitoring(opts_.input_monitoring);
     DiskThread& disk = session_.disk();
     saver_ = std::make_unique<SessionSaver>([&disk]() { return disk.checkpoints(); },

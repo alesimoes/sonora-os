@@ -11,6 +11,7 @@ add_library(sonora_control STATIC
   src/monitor_tap_publisher.cpp
   src/balance_analyser.cpp
   src/balance_commands.cpp
+  src/balance_sources.cpp
   src/group_arm.cpp
   src/varispeed_command.cpp
   src/state_publisher.cpp
@@ -557,6 +558,11 @@ add_test(NAME control_monitor_tap_follower COMMAND test_monitor_tap_follower)
 add_executable(test_balance_analysis tests/test_balance_analysis.cpp)
 target_link_libraries(test_balance_analysis PRIVATE sonora_control Threads::Threads)
 add_test(NAME control_balance_analysis COMMAND test_balance_analysis)
+
+# The plan's name for it (engine_balance_sources); the label is the module's.
+add_executable(test_balance_sources tests/test_balance_sources.cpp)
+target_link_libraries(test_balance_sources PRIVATE sonora_control Threads::Threads)
+add_test(NAME control_balance_sources COMMAND test_balance_sources)
 
 add_executable(test_group_arm_overlap tests/test_group_arm_overlap.cpp)
 target_link_libraries(test_group_arm_overlap PRIVATE sonora_control)
