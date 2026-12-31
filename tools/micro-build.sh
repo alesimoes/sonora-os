@@ -144,7 +144,7 @@ export SONORA_HEAVY_HANDOFF=0
 # queue, the image, the volume ownership, the build itself).
 phase_t=$SECONDS
 phase() { echo "micro-build: phase $1 $((SECONDS - phase_t)) s"; phase_t=$SECONDS; }
-JOBS="$("$ROOT/tools/build-slot.sh" --jobs)"
+JOBS="${SONORA_OWNER_JOBS:-$("$ROOT/tools/build-slot.sh" --jobs)}"
 # Docker (the sonora-* images) or straight on this host: tools/lib/build-mode.sh.
 MODE="$(build_mode)"
 RUN=() RUN_WHERE=""

@@ -58,7 +58,7 @@ public:
     void break_stream();
     void reset();
 
-    std::uint32_t slots() const { return slots_; }
+    std::uint32_t slot_count() const { return slots_; }
     std::uint64_t windows() const { return windows_; }
     // The mean power over windows(); zeros before the first.
     Curve mean(std::uint32_t slot) const;
