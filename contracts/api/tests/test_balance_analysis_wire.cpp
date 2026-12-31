@@ -15,6 +15,7 @@
 #include "sonora/command.h"
 
 using namespace sonora::api;
+using sonora::DispatchResult;
 
 namespace {
 
